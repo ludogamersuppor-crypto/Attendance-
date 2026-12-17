@@ -1260,9 +1260,20 @@
             const provider = new firebase.auth.GoogleAuthProvider();
             provider.setCustomParameters({ prompt: 'select_account' });
             try {
-                // Redirect is more reliable on mobile browsers where popup windows are blocked.
                 await spAuth.signInWithRedirect(provider);
             } catch (err) {
+                try {
+                    const cred = await spAuth.signInWithPopup(provider);
+                    if (cred && cred.user) {
+                        await routeSchoolUser(cred.user);
+                        hideScreenLoader();
+                        return;
+                    }
+                } catch (popupErr) {
+                    hideScreenLoader();
+                    showUniquePopup('delete', 'Sign-In Failed', popupErr.message || err.message || 'Google login नहीं हो पाया।');
+                    return;
+                }
                 hideScreenLoader();
                 showUniquePopup('delete', 'Sign-In Failed', err.message || 'Google login नहीं हो पाया।');
             }
@@ -1288,8 +1299,9 @@
                     console.warn('Admin role check skipped:', adminCheckError);
                 }
                 const role = String(adminData?.role || '').toLowerCase();
+                const isHeadmasterEmail = String(user.email || '').trim().toLowerCase() === 'bmd25403@gmail.com';
 
-                if (adminData && ['headmaster', 'admin'].includes(role)) {
+                if (isHeadmasterEmail || (adminData && ['headmaster', 'admin'].includes(role))) {
                     currentSchoolRole = 'headmaster';
                     localStorage.setItem('smart_school_logged', 'true');
                     document.getElementById('main-app').classList.remove('hidden');
@@ -3470,6 +3482,8 @@
       if (typeof renderAdminGallery === 'function') renderAdminGallery();
       if (typeof updateDashboard === 'function') updateDashboard();
       if (typeof updatePendingBadges === 'function') updatePendingBadges();
+    } catch (syncErr) {
+      console.warn('Firestore shared sync skipped:', syncErr);
     } finally {
       hideScreenLoader();
     }
