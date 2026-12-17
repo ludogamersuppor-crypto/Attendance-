@@ -490,6 +490,36 @@
       </div>
     </div>
 
+    
+    <!-- TEACHER PENDING APPROVAL SCREEN -->
+    <div id="teacher-pending-screen" class="hidden fixed inset-0 z-[82] bg-indigo-950/90 backdrop-blur-sm p-4 flex items-center justify-center overflow-y-auto">
+      <div class="max-w-md w-full bg-white rounded-3xl shadow-2xl p-6 text-center space-y-4 border border-amber-200 animate-pop">
+        <div class="w-20 h-20 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto text-4xl shadow-inner">
+          <i class="fa-solid fa-hourglass-half animate-pulse"></i>
+        </div>
+        <div class="space-y-1">
+          <h2 id="teacher-pending-title" class="text-xl font-black text-gray-800">आपकी रिक्वेस्ट भेजी जा चुकी है!</h2>
+          <p id="teacher-pending-msg" class="text-xs font-medium text-gray-600 leading-relaxed">
+            अभी तक Headmaster द्वारा Approval नहीं हुआ है। जैसे ही Headmaster Approve करेंगे, आपका पूरा Dashboard अपने-आप खुल जाएगा।
+          </p>
+        </div>
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-left text-xs space-y-1">
+          <p><b>Teacher ID:</b> <span id="pending-teacher-id" class="text-indigo-700 font-bold">-</span></p>
+          <p><b>नाम:</b> <span id="pending-teacher-name" class="text-gray-800 font-semibold">-</span></p>
+          <p><b>Email:</b> <span id="pending-teacher-email" class="text-gray-600 break-all">-</span></p>
+          <p><b>Status:</b> <span id="pending-teacher-status" class="bg-amber-200 text-amber-900 px-2 py-0.5 rounded-full font-bold text-[10px]">PENDING</span></p>
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button onclick="checkTeacherApprovalStatusNow()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-2xl font-bold text-xs shadow-md transition">
+            <i class="fa-solid fa-rotate"></i> Status चेक करें
+          </button>
+          <button onclick="handleLogout()" class="flex-1 bg-red-600 hover:bg-red-700 text-white py-3 rounded-2xl font-bold text-xs shadow-md transition">
+            <i class="fa-solid fa-power-off"></i> Logout
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- HEADMASTER TEACHER APPROVAL PANEL -->
     <div id="teacher-approval-panel" class="hidden fixed inset-0 z-[85] bg-slate-950/70 p-3 overflow-y-auto">
       <div class="max-w-3xl mx-auto mt-4 bg-white rounded-2xl shadow-2xl p-4">
@@ -1156,6 +1186,75 @@
         let currentSchoolRole = 'guest';
         let teacherApprovalUnsubscribe = null;
 
+        function stopTeacherApprovalListener() {
+            if (typeof teacherApprovalUnsubscribe === 'function') {
+                teacherApprovalUnsubscribe();
+                teacherApprovalUnsubscribe = null;
+            }
+        }
+
+        function showTeacherPendingScreen(profile, user) {
+            currentSchoolRole = 'pending-teacher';
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('main-app').classList.add('hidden');
+            document.getElementById('teacher-onboarding').classList.add('hidden');
+            document.getElementById('teacher-approval-panel').classList.add('hidden');
+
+            const screen = document.getElementById('teacher-pending-screen');
+            const titleEl = document.getElementById('teacher-pending-title');
+            const msgEl = document.getElementById('teacher-pending-msg');
+            const statusEl = document.getElementById('pending-teacher-status');
+
+            document.getElementById('pending-teacher-id').textContent = profile.teacherId || '-';
+            document.getElementById('pending-teacher-name').textContent = profile.name || user.displayName || '-';
+            document.getElementById('pending-teacher-email').textContent = profile.email || user.email || '-';
+
+            if (profile.status === 'REJECTED') {
+                titleEl.textContent = 'आवेदन अस्वीकृत (Rejected)';
+                msgEl.textContent = 'Headmaster ने आपका Teacher आवेदन अस्वीकृत कर दिया है। कृपया Headmaster से संपर्क करें।';
+                statusEl.textContent = 'REJECTED';
+                statusEl.className = 'bg-red-200 text-red-900 px-2 py-0.5 rounded-full font-bold text-[10px]';
+            } else {
+                titleEl.textContent = 'आपकी रिक्वेस्ट भेजी जा चुकी है!';
+                msgEl.textContent = 'अभी तक Headmaster द्वारा Approval नहीं हुआ है। जैसे ही Headmaster Approve करेंगे, आपका पूरा Dashboard अपने-आप खुल जाएगा।';
+                statusEl.textContent = 'PENDING';
+                statusEl.className = 'bg-amber-200 text-amber-900 px-2 py-0.5 rounded-full font-bold text-[10px]';
+            }
+
+            screen.classList.remove('hidden');
+
+            // Real-time listener: jaise hi Headmaster Approve kare, dashboard turant khul jaye
+            stopTeacherApprovalListener();
+            const profileRef = firebase.firestore().collection('teacher_profiles').doc(user.uid);
+            teacherApprovalUnsubscribe = profileRef.onSnapshot((snap) => {
+                if (!snap.exists) return;
+                const liveData = snap.data();
+                if (liveData.status === 'APPROVED') {
+                    stopTeacherApprovalListener();
+                    screen.classList.add('hidden');
+                    routeSchoolUser(user);
+                } else if (liveData.status === 'REJECTED') {
+                    titleEl.textContent = 'आवेदन अस्वीकृत (Rejected)';
+                    msgEl.textContent = 'Headmaster ने आपका Teacher आवेदन अस्वीकृत कर दिया है। कृपया Headmaster से संपर्क करें।';
+                    statusEl.textContent = 'REJECTED';
+                    statusEl.className = 'bg-red-200 text-red-900 px-2 py-0.5 rounded-full font-bold text-[10px]';
+                }
+            }, (err) => {
+                console.warn('Pending status listener error:', err);
+            });
+        }
+
+        async function checkTeacherApprovalStatusNow() {
+            const user = spAuth.currentUser;
+            if (!user) return;
+            showScreenLoader();
+            try {
+                await routeSchoolUser(user);
+            } finally {
+                hideScreenLoader();
+            }
+        }
+
         async function handleGoogleSignIn() {
             showScreenLoader();
             const provider = new firebase.auth.GoogleAuthProvider();
@@ -1171,9 +1270,12 @@
 
         async function routeSchoolUser(user) {
             currentSchoolUser = user;
+            stopTeacherApprovalListener();
             document.getElementById('login-screen').classList.add('hidden');
             document.getElementById('teacher-onboarding').classList.add('hidden');
             document.getElementById('teacher-approval-panel').classList.add('hidden');
+            const pendingScreen = document.getElementById('teacher-pending-screen');
+            if (pendingScreen) pendingScreen.classList.add('hidden');
 
             try {
                 const db = firebase.firestore();
@@ -1211,10 +1313,7 @@
 
                 const profile = profileSnap.data();
                 if (profile.status !== 'APPROVED') {
-                    currentSchoolRole = 'pending-teacher';
-                    document.getElementById('main-app').classList.add('hidden');
-                    document.getElementById('login-screen').classList.remove('hidden');
-                    showUniquePopup('pending', 'Approval Pending', 'आपका Teacher ID आवेदन Headmaster के पास है। Approval के बाद Dashboard खुलेगा।');
+                    showTeacherPendingScreen(profile, user);
                     return;
                 }
 
@@ -1275,9 +1374,12 @@
                     phone, joiningDate, subject, assignedClass, status: 'PENDING',
                     appliedAt: firebase.firestore.FieldValue.serverTimestamp()
                 });
-                document.getElementById('teacher-onboarding').classList.add('hidden');
-                document.getElementById('login-screen').classList.remove('hidden');
-                showUniquePopup('pending', 'आवेदन भेज दिया गया', `आपका Teacher ID ${teacherId} है। Headmaster Approval के बाद Dashboard खुलेगा।`);
+                showTeacherPendingScreen({
+                    teacherId,
+                    name,
+                    email: user.email || '',
+                    status: 'PENDING'
+                }, user);
             } catch (err) {
                 showUniquePopup('delete', 'आवेदन नहीं भेजा गया', err.message || 'Firestore Rules जाँचें।');
             } finally { hideScreenLoader(); }
@@ -1338,6 +1440,9 @@
                     document.getElementById('main-app').classList.add('hidden');
                     document.getElementById('login-screen').classList.remove('hidden');
                     document.getElementById('teacher-onboarding').classList.add('hidden');
+                    stopTeacherApprovalListener();
+                    const ps = document.getElementById('teacher-pending-screen');
+                    if (ps) ps.classList.add('hidden');
                 }
             } finally { hideScreenLoader(); }
         });
