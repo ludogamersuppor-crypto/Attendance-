@@ -500,6 +500,36 @@
         <div class="text-[10px] text-indigo-300 text-center">Smart Public School Andharkotha, Gumani © 2026<br><span class="text-yellow-400 font-semibold">Powered by MD Ehtesab AI Studio</span></div>
     </div>
 
+
+    <!-- TEACHER SELF-REGISTRATION -->
+    <div id="teacher-onboarding" class="hidden fixed inset-0 z-[80] bg-slate-950/70 p-3 overflow-y-auto">
+      <div class="max-w-md mx-auto mt-5 bg-white rounded-2xl shadow-2xl p-5 space-y-3">
+        <div class="flex items-center gap-3">
+          <img id="teacher-google-photo" src="" class="w-12 h-12 rounded-full object-cover bg-slate-100" alt="Profile">
+          <div><h2 class="font-extrabold text-lg text-slate-800">Teacher Registration</h2><p id="teacher-google-email" class="text-xs text-slate-500 break-all"></p></div>
+        </div>
+        <p class="text-xs text-slate-600">अपनी जानकारी भरें। आवेदन Headmaster के पास Approval के लिए जाएगा।</p>
+        <input id="teacher-reg-name" class="w-full border rounded-xl p-3 text-sm" placeholder="पूरा नाम *">
+        <input id="teacher-reg-phone" class="w-full border rounded-xl p-3 text-sm" inputmode="numeric" maxlength="10" placeholder="मोबाइल नंबर *">
+        <input id="teacher-reg-joining" type="date" class="w-full border rounded-xl p-3 text-sm" aria-label="Joining date">
+        <input id="teacher-reg-subject" class="w-full border rounded-xl p-3 text-sm" placeholder="विषय / Subject *">
+        <input id="teacher-reg-class" class="w-full border rounded-xl p-3 text-sm" placeholder="कक्षा / Assigned Class">
+        <button onclick="submitTeacherRegistration()" class="w-full bg-indigo-600 text-white rounded-xl py-3 font-bold text-sm">आवेदन भेजें</button>
+        <button onclick="handleLogout()" class="w-full text-slate-500 text-xs py-2">Logout</button>
+      </div>
+    </div>
+
+    <!-- HEADMASTER TEACHER APPROVAL PANEL -->
+    <div id="teacher-approval-panel" class="hidden fixed inset-0 z-[85] bg-slate-950/70 p-3 overflow-y-auto">
+      <div class="max-w-3xl mx-auto mt-4 bg-white rounded-2xl shadow-2xl p-4">
+        <div class="flex justify-between items-center gap-2 border-b pb-3">
+          <div><h2 class="font-extrabold text-lg text-slate-800">Teacher Approval</h2><p class="text-xs text-slate-500">Headmaster Panel</p></div>
+          <button onclick="closeTeacherApprovalPanel()" class="bg-slate-100 px-3 py-2 rounded-lg text-xs font-bold">बंद करें</button>
+        </div>
+        <div id="teacher-approval-list" class="space-y-2 py-3 text-sm">लोड हो रहा है...</div>
+      </div>
+    </div>
+
     <!-- MAIN APP WRAPPER -->
     <div id="main-app" class="hidden h-screen flex flex-col pb-20 md:pb-0 overflow-y-auto">
         <header class="bg-indigo-900 text-white px-4 py-3 flex justify-between items-center shadow-md sticky top-0 z-40">
@@ -609,7 +639,7 @@
             <div id="view-teachers" class="hidden space-y-4">
                 <div class="flex justify-between items-center">
                     <h3 class="text-base font-bold text-gray-800">Teacher List</h3>
-                    <button onclick="openTeacherModal()" class="bg-indigo-600 text-white px-3 py-2 rounded-xl text-sm font-medium shadow"><i class="fa-solid fa-plus"></i> Add Teacher</button>
+                    <span class="text-xs text-gray-500">शिक्षक Google Login + Headmaster Approval से जुड़ेंगे</span>
                 </div>
                 <div class="bg-white rounded-2xl shadow-sm overflow-x-auto">
                     <table class="w-full text-left border-collapse text-sm">
@@ -860,18 +890,10 @@
         </div>
     </div>
 
-    <div id="teacher-modal" class="fixed inset-0 bg-black/60 backdrop-blur-md hidden flex items-center justify-center p-4 z-50">
-        <div class="bg-white rounded-3xl max-w-sm w-full p-5 space-y-3 shadow-2xl animate-pop">
-            <h3 id="modal-title" class="text-base font-extrabold text-gray-800"><i class="fa-solid fa-chalkboard-user text-indigo-600"></i> Add New Teacher</h3>
-            <input type="hidden" id="edit-index" value="-1">
-            <input type="text" id="t-name" placeholder="Teacher Name" class="w-full border-2 border-gray-100 px-3 py-2 rounded-xl text-sm uppercase outline-none focus:border-indigo-500">
-            <input type="text" id="t-subject" placeholder="Subject" class="w-full border-2 border-gray-100 px-3 py-2 rounded-xl text-sm uppercase outline-none focus:border-indigo-500">
-            <div class="flex justify-end gap-2 pt-2">
-                <button onclick="closeTeacherModal()" class="px-4 py-2 border rounded-xl text-sm text-gray-600 font-bold">Cancel</button>
-                <button onclick="saveTeacherData()" class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-bold shadow-md">Save Teacher</button>
-            </div>
-        </div>
-    </div>
+
+    <!-- Teacher accounts are created by Google sign-in and Headmaster approval. -->
+    <div id="teacher-modal" class="hidden"></div>
+
 
     <!-- JavaScript -->
     <script>
@@ -910,40 +932,6 @@
             showScreenLoader();
         });
 
-
-        let __loaderCount = 0;
-        let __loaderSafetyTimer = null;
-        function showScreenLoader() {
-            __loaderCount++;
-            const el = document.getElementById('global-loader-overlay');
-            if (el) el.classList.remove('loader-hidden');
-            clearTimeout(__loaderSafetyTimer);
-            __loaderSafetyTimer = setTimeout(() => {
-                __loaderCount = 0;
-                forceHideScreenLoader();
-            }, 12000);
-        }
-        function hideScreenLoader() {
-            __loaderCount = Math.max(0, __loaderCount - 1);
-            if (__loaderCount === 0) {
-                forceHideScreenLoader();
-            }
-        }
-        function forceHideScreenLoader() {
-            __loaderCount = 0;
-            clearTimeout(__loaderSafetyTimer);
-            const el = document.getElementById('global-loader-overlay');
-            if (el) el.classList.add('loader-hidden');
-        }
-        window.addEventListener('DOMContentLoaded', () => {
-            showScreenLoader();
-            window.addEventListener('load', () => {
-                setTimeout(hideScreenLoader, 250);
-            });
-        });
-        window.addEventListener('beforeunload', () => {
-            showScreenLoader();
-        });
 
         setInterval(() => {
             document.getElementById('live-clock').innerText = new Date().toLocaleTimeString();
@@ -1150,14 +1138,7 @@
             cleanupExpiredRequestsAndClean();
             populateAdminClassFilterDropdown();
 
-            if(localStorage.getItem('smart_school_logged') === 'true') {
-                document.getElementById('login-screen').classList.add('hidden');
-                document.getElementById('main-app').classList.remove('hidden');
-                renderAdminGallery();
-                updateDashboard();
-                updatePendingBadges();
-                resetLogoutTimer();
-            }
+            // Firebase Auth state now controls access; do not trust a stale localStorage login flag.
         };
 
         function populateAdminClassFilterDropdown() {
@@ -1196,31 +1177,198 @@
 });
         }
         const spAuth = firebase.auth();
+        spAuth.getRedirectResult().catch(err => {
+            console.error('Google redirect sign-in error:', err);
+            showUniquePopup('delete', 'Google Login Failed', err.message || 'Google sign-in failed.');
+        });
+        let currentSchoolUser = null;
+        let currentSchoolRole = 'guest';
+        let teacherApprovalUnsubscribe = null;
+
         async function handleGoogleSignIn() {
             showScreenLoader();
             const provider = new firebase.auth.GoogleAuthProvider();
             provider.setCustomParameters({ prompt: 'select_account' });
             try {
-                await spAuth.signInWithPopup(provider);
+                // Redirect is more reliable on mobile browsers where popup windows are blocked.
+                await spAuth.signInWithRedirect(provider);
             } catch (err) {
-                showUniquePopup('delete', 'Sign-In Failed', err.message);
+                hideScreenLoader();
+                showUniquePopup('delete', 'Sign-In Failed', err.message || 'Google login नहीं हो पाया।');
             }
         }
-        spAuth.onAuthStateChanged((user) => {
-            showScreenLoader();
-            if (user) {
+
+        async function routeSchoolUser(user) {
+            currentSchoolUser = user;
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('teacher-onboarding').classList.add('hidden');
+            document.getElementById('teacher-approval-panel').classList.add('hidden');
+
+            try {
+                const db = firebase.firestore();
+                let adminData = null;
+                try {
+                    const adminSnap = await db.collection('admins').doc(user.uid).get();
+                    adminData = adminSnap.exists ? adminSnap.data() : null;
+                } catch (adminCheckError) {
+                    // A teacher may not have permission to read the admin directory; continue with their own profile.
+                    console.warn('Admin role check skipped:', adminCheckError);
+                }
+                const role = String(adminData?.role || '').toLowerCase();
+
+                if (adminData && ['headmaster', 'admin'].includes(role)) {
+                    currentSchoolRole = 'headmaster';
+                    localStorage.setItem('smart_school_logged', 'true');
+                    document.getElementById('main-app').classList.remove('hidden');
+                    renderAdminGallery(); renderTeachers(); updateDashboard(); updatePendingBadges(); resetLogoutTimer();
+                    addHeadmasterApprovalButton();
+                    return;
+                }
+
+                const profileRef = db.collection('teacher_profiles').doc(user.uid);
+                const profileSnap = await profileRef.get();
+                if (!profileSnap.exists) {
+                    currentSchoolRole = 'new-teacher';
+                    document.getElementById('main-app').classList.add('hidden');
+                    document.getElementById('teacher-google-email').textContent = user.email || '';
+                    const photo = document.getElementById('teacher-google-photo');
+                    photo.src = user.photoURL || 'https://www.gravatar.com/avatar/?d=mp';
+                    document.getElementById('teacher-reg-name').value = user.displayName || '';
+                    document.getElementById('teacher-onboarding').classList.remove('hidden');
+                    return;
+                }
+
+                const profile = profileSnap.data();
+                if (profile.status !== 'APPROVED') {
+                    currentSchoolRole = 'pending-teacher';
+                    document.getElementById('main-app').classList.add('hidden');
+                    document.getElementById('login-screen').classList.remove('hidden');
+                    showUniquePopup('pending', 'Approval Pending', 'आपका Teacher ID आवेदन Headmaster के पास है। Approval के बाद Dashboard खुलेगा।');
+                    return;
+                }
+
+                currentSchoolRole = 'teacher';
                 localStorage.setItem('smart_school_logged', 'true');
-                document.getElementById('login-screen').classList.add('hidden');
+                localStorage.setItem('sps_current_teacher_uid', user.uid);
                 document.getElementById('main-app').classList.remove('hidden');
-                renderAdminGallery();
-                updateDashboard();
-                resetLogoutTimer();
-            } else {
-                localStorage.removeItem('smart_school_logged');
+                renderAdminGallery(); renderTeachers(); updateDashboard(); resetLogoutTimer();
+                showTeacherIdentity(profile, user);
+            } catch (err) {
+                console.error('School login routing failed:', err);
                 document.getElementById('main-app').classList.add('hidden');
                 document.getElementById('login-screen').classList.remove('hidden');
+                showUniquePopup('delete', 'Login Verification Failed', 'Firestore में admins/teacher_profiles पढ़ने में समस्या हुई। Rules और internet जाँचें। ' + (err.message || ''));
             }
-            hideScreenLoader();
+        }
+
+        function addHeadmasterApprovalButton() {
+            const header = document.querySelector('#main-app header .flex.items-center.gap-2:last-child');
+            if (!header || document.getElementById('hm-teacher-approval-btn')) return;
+            const btn = document.createElement('button');
+            btn.id = 'hm-teacher-approval-btn';
+            btn.className = 'text-[10px] bg-amber-500 text-white px-2 py-2 rounded-lg font-bold';
+            btn.textContent = 'Teacher Approvals';
+            btn.onclick = openTeacherApprovalPanel;
+            header.insertBefore(btn, header.firstChild);
+        }
+
+        function showTeacherIdentity(profile, user) {
+            const header = document.querySelector('#main-app header');
+            if (!header || document.getElementById('teacher-identity-chip')) return;
+            const chip = document.createElement('div');
+            chip.id = 'teacher-identity-chip';
+            chip.className = 'text-[10px] bg-indigo-800 text-white rounded-lg px-2 py-1 flex items-center gap-2';
+            chip.innerHTML = `<img src="${user.photoURL || 'https://www.gravatar.com/avatar/?d=mp'}" class="w-7 h-7 rounded-full object-cover" alt=""><span><b>${escapeHtmlSchool(profile.teacherId || '')}</b><br>${escapeHtmlSchool(profile.name || user.displayName || 'Teacher')}</span>`;
+            header.appendChild(chip);
+        }
+        function escapeHtmlSchool(value) {
+            return String(value || '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+        }
+
+        async function submitTeacherRegistration() {
+            const user = spAuth.currentUser;
+            if (!user) return showUniquePopup('delete', 'Login Required', 'पहले Google से लॉगिन करें।');
+            const name = document.getElementById('teacher-reg-name').value.trim();
+            const phone = document.getElementById('teacher-reg-phone').value.trim();
+            const joiningDate = document.getElementById('teacher-reg-joining').value;
+            const subject = document.getElementById('teacher-reg-subject').value.trim();
+            const assignedClass = document.getElementById('teacher-reg-class').value.trim();
+            if (!name || !/^[0-9]{10}$/.test(phone) || !joiningDate || !subject) {
+                return showUniquePopup('delete', 'जानकारी अधूरी है', 'नाम, 10 अंकों का मोबाइल, Joining Date और Subject भरें।');
+            }
+            showScreenLoader();
+            try {
+                const teacherId = 'SPS-TCH-' + new Date().getFullYear() + '-' + user.uid.slice(0, 6).toUpperCase();
+                await firebase.firestore().collection('teacher_profiles').doc(user.uid).set({
+                    uid: user.uid, teacherId, name, email: user.email || '', photoURL: user.photoURL || '',
+                    phone, joiningDate, subject, assignedClass, status: 'PENDING',
+                    appliedAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                document.getElementById('teacher-onboarding').classList.add('hidden');
+                document.getElementById('login-screen').classList.remove('hidden');
+                showUniquePopup('pending', 'आवेदन भेज दिया गया', `आपका Teacher ID ${teacherId} है। Headmaster Approval के बाद Dashboard खुलेगा।`);
+            } catch (err) {
+                showUniquePopup('delete', 'आवेदन नहीं भेजा गया', err.message || 'Firestore Rules जाँचें।');
+            } finally { hideScreenLoader(); }
+        }
+
+        async function openTeacherApprovalPanel() {
+            if (currentSchoolRole !== 'headmaster') return showUniquePopup('delete', 'Access Denied', 'यह पैनल केवल Headmaster के लिए है।');
+            document.getElementById('teacher-approval-panel').classList.remove('hidden');
+            const list = document.getElementById('teacher-approval-list');
+            list.textContent = 'लोड हो रहा है...';
+            try {
+                const snap = await firebase.firestore().collection('teacher_profiles').where('status', '==', 'PENDING').get();
+                if (snap.empty) { list.innerHTML = '<p class="text-center text-slate-500 py-6">कोई Pending Teacher आवेदन नहीं है।</p>'; return; }
+                list.innerHTML = snap.docs.map(doc => {
+                    const t = doc.data();
+                    return `<div class="border rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div class="flex items-center gap-3"><img src="${escapeHtmlSchool(t.photoURL || '')}" class="w-10 h-10 rounded-full object-cover bg-slate-100" alt="">
+                      <div><b>${escapeHtmlSchool(t.name)}</b> <span class="text-xs text-amber-600">Pending</span><p class="text-xs text-slate-500">${escapeHtmlSchool(t.email)} · ${escapeHtmlSchool(t.phone)}</p>
+                      <p class="text-xs text-slate-500">${escapeHtmlSchool(t.subject)} · ${escapeHtmlSchool(t.assignedClass)} · Joining: ${escapeHtmlSchool(t.joiningDate)}</p>
+                      <p class="text-xs font-bold text-indigo-700">${escapeHtmlSchool(t.teacherId)}</p></div></div>
+                      <div class="flex gap-2"><button onclick="decideTeacherApplication('${doc.id}','APPROVED')" class="bg-green-600 text-white rounded-lg px-3 py-2 text-xs font-bold">Approve</button>
+                      <button onclick="decideTeacherApplication('${doc.id}','REJECTED')" class="bg-red-600 text-white rounded-lg px-3 py-2 text-xs font-bold">Reject</button></div></div>`;
+                }).join('');
+            } catch (err) { list.textContent = 'आवेदन लोड नहीं हुए: ' + err.message; }
+        }
+        async function decideTeacherApplication(uid, status) {
+            if (currentSchoolRole !== 'headmaster') return;
+            try {
+                const ref = firebase.firestore().collection('teacher_profiles').doc(uid);
+                const snap = await ref.get(); if (!snap.exists) return;
+                const t = snap.data();
+                await ref.update({status, reviewedAt: firebase.firestore.FieldValue.serverTimestamp(), reviewedBy: spAuth.currentUser.uid});
+                if (status === 'APPROVED') {
+                    let list = JSON.parse(localStorage.getItem('smart_school_teachers') || '[]');
+                    if (!list.some(x => x.uid === uid)) list.push({
+                        uid, teacherId: t.teacherId, name: t.name.toUpperCase(), subject: t.subject.toUpperCase(),
+                        phone: t.phone, email: t.email, photoURL: t.photoURL, joiningDate: t.joiningDate,
+                        assignedClass: t.assignedClass, status: 'APPROVED'
+                    });
+                    teachers = list;
+                    localStorage.setItem('smart_school_teachers', JSON.stringify(teachers));
+                    renderTeachers(); updateDashboard();
+                }
+                await openTeacherApprovalPanel();
+                showUniquePopup('success', status === 'APPROVED' ? 'Teacher Approved' : 'Application Rejected', status === 'APPROVED' ? `${t.teacherId} Approved. अब शिक्षक लॉगिन करके Dashboard खोल सकते हैं।` : 'आवेदन Reject कर दिया गया।');
+                if (window.schoolCloudSyncNow) await window.schoolCloudSyncNow();
+            } catch (err) { showUniquePopup('delete', 'Update Failed', err.message); }
+        }
+        function closeTeacherApprovalPanel() { document.getElementById('teacher-approval-panel').classList.add('hidden'); }
+
+        spAuth.onAuthStateChanged(async (user) => {
+            showScreenLoader();
+            try {
+                if (user) await routeSchoolUser(user);
+                else {
+                    currentSchoolUser = null; currentSchoolRole = 'guest';
+                    localStorage.removeItem('smart_school_logged');
+                    document.getElementById('main-app').classList.add('hidden');
+                    document.getElementById('login-screen').classList.remove('hidden');
+                    document.getElementById('teacher-onboarding').classList.add('hidden');
+                }
+            } finally { hideScreenLoader(); }
         });
 
         function handleLogin() {
@@ -1397,42 +1545,28 @@
 
         function sendWhatsAppAlert() {
             const today = getTodayDateString();
-            const todayData = attendanceRecords[today] || {};
-            const teacherData = teacherAttendanceRecords[today] || {};
-            let absentByClass = {};
-            let totalPresent = 0;
-            let totalAbsent = 0;
-            const activeStudents = students.filter(s => s.status === 'APPROVED');
-            activeStudents.forEach(s => {
-                const key = `${s.className}_${s.roll}`;
-                const st = todayData[key] ? todayData[key].status : '';
-                if(!absentByClass[s.className]) absentByClass[s.className] = [];
-                if(st === 'Present') totalPresent++;
-                else if(st === 'Absent') { totalAbsent++; absentByClass[s.className].push(`Roll ${s.roll} - ${s.name}`); }
+            const day = attendanceRecords[today] || {};
+            const classesMap = {};
+            const active = students.filter(s => s.status === 'APPROVED');
+            active.forEach(s => {
+                const cls = (s.className || 'Other').trim();
+                if (!classesMap[cls]) classesMap[cls] = { total: 0, present: 0, absent: [] };
+                classesMap[cls].total++;
+                const rec = day[`${s.className}_${s.roll}`];
+                if (rec?.status === 'Present') classesMap[cls].present++;
+                if (rec?.status === 'Absent') classesMap[cls].absent.push(`${s.roll}. ${s.name}`);
             });
-            const status = schoolStatusRecords[today] || 'OPEN';
-            const fmt = value => {
-                if(!value) return 'Not marked';
-                const d = new Date(value);
-                return isNaN(d.getTime()) ? 'Not marked' : d.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit', hour12:true});
-            };
-            let msg = `🏫 SMART PUBLIC SCHOOL ANDHARKOTHA — DAILY ATTENDANCE REPORT\n`;
-            msg += `Date: ${today}\nSchool Status: ${status}\n\nSTUDENT SUMMARY\nPresent: ${totalPresent}\nAbsent: ${totalAbsent}\n\nABSENT STUDENTS\n`;
-            let hasAbsent = false;
-            for(const c in absentByClass) if(absentByClass[c].length) {
-                hasAbsent = true;
-                msg += `\n${c}:\n` + absentByClass[c].map(x => `• ${x}`).join('\n') + '\n';
-            }
-            if(!hasAbsent) msg += 'No absent students recorded.\n';
-            msg += `\nTEACHER ARRIVAL / DEPARTURE\n`;
-            if(!teachers.length) msg += 'No teachers added.\n';
-            teachers.forEach((t, i) => {
-                const rec = teacherData[i] || {};
-                const worked = rec.workedMinutes != null ? `${Math.floor(rec.workedMinutes/60)}h ${rec.workedMinutes%60}m` : (rec.arrivalAt && !rec.departureAt ? 'Checkout pending' : 'Not marked');
-                msg += `${i+1}. ${t.name || 'Teacher'} — Arrival: ${fmt(rec.arrivalAt)} | Departure: ${fmt(rec.departureAt)} | Duration: ${worked}\n`;
+            const markedAbsent = Object.values(classesMap).reduce((n, c) => n + c.absent.length, 0);
+            let msg = `🏫 *SMART PUBLIC SCHOOL ANDHARKOTHA*\n📅 Date: ${today}\n*Class-wise Absentees Report*\n`;
+            Object.keys(classesMap).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).forEach(cls => {
+                const c = classesMap[cls];
+                msg += `\n*${cls}* — Absent: ${c.absent.length} / ${c.total}\n`;
+                msg += c.absent.length ? c.absent.map(x => `• ${x}`).join('\n') : '• No absent students marked';
+                msg += '\n';
             });
-            msg += `\nGenerated from the school attendance panel.`;
-            window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank');
+            msg += `\n*Total Absent: ${markedAbsent}*\n_Only attendance marked Absent is included._`;
+            const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+            window.open(url, '_blank', 'noopener');
         }
 
         function switchTab(tabId) {
@@ -1713,22 +1847,9 @@
             showUniquePopup('delete', 'हटाने की रिक्वेस्ट!', `छात्र हटाने की रिक्वेस्ट भेजी गई (App No: ${appNum})।`);
         }
 
-        function openTeacherModal() { document.getElementById('teacher-modal').classList.remove('hidden'); }
+        function openTeacherModal() { showUniquePopup('pending', 'Teacher Self Registration', 'शिक्षक अपने Google Account से लॉगिन करके Registration Form भरेंगे।'); }
         function closeTeacherModal() { document.getElementById('teacher-modal').classList.add('hidden'); }
-
-        function saveTeacherData() {
-            const t = { 
-                name: document.getElementById('t-name').value.trim().toUpperCase(), 
-                subject: document.getElementById('t-subject').value.trim().toUpperCase() 
-            };
-            if(!t.name) return showUniquePopup('delete', 'अधूरी जानकारी!', 'कृपया शिक्षक का नाम दर्ज करें।');
-            teachers.push(t);
-            localStorage.setItem('smart_school_teachers', JSON.stringify(teachers));
-            closeTeacherModal();
-            renderTeachers();
-            updateDashboard();
-            showUniquePopup('success', 'शिक्षक जोड़े गए!', 'नए शिक्षक को सफलतापूर्वक जोड़ा गया है।');
-        }
+        function saveTeacherData() { openTeacherModal(); }
 
         function renderTeachers() {
             const tbody = document.getElementById('teacher-table-body');
@@ -2500,7 +2621,7 @@
     }
   });
 })();
-</script>
+<\/script>
 
 </body>
                 </html>
@@ -3312,104 +3433,8 @@
     </script>
 
 
-<!-- ================= FIREBASE CLOUD CONNECT / BACKUP LAYER ================= -->
-<script>
-(() => {
-  'use strict';
-  const firebaseConfig = {
-    apiKey: "AIzaSyA3P6azgi_gDJ5LndXPi7gBmfCJYo79-Uo",
-    authDomain: "gyanpath-435dd.firebaseapp.com",
-    projectId: "gyanpath-435dd",
-    storageBucket: "gyanpath-435dd.firebasestorage.app",
-    messagingSenderId: "311327106245",
-    appId: "1:311327106245:web:aceca75545a966550b3cac",
-    measurementId: "G-RQCNZXWMEX"
-  };
-  const SCHOOL_DOC = 'schools/smart-public-school-andharkotha/shared/appData';
-  const LOCAL_PREFIXES = ['smart_school_', 'sps_'];
-  let cloudReady = false, applyingCloud = false, syncTimer = null;
-  let auth = null, db = null;
-  const statusEl = () => document.getElementById('firebase-status-label');
-  function status(message, ok=false) {
-    const el=statusEl(); if(el) el.textContent=message;
-    const btn=document.getElementById('firebase-connect-btn');
-    if(btn) btn.className='text-[10px] '+(ok?'bg-emerald-600':'bg-amber-600')+' text-white px-2 py-2 rounded-lg font-bold';
-  }
-  function localSnapshot() {
-    const data={};
-    for(let i=0;i<localStorage.length;i++){
-      const k=localStorage.key(i);
-      if(k && LOCAL_PREFIXES.some(p=>k.startsWith(p))) data[k]=localStorage.getItem(k);
-    }
-    return data;
-  }
-  async function pushCloud() {
-            showScreenLoader();
-            try {
-    if(!cloudReady || !auth?.currentUser || applyingCloud) return;
-    try {
-      await db.doc(SCHOOL_DOC).set({schoolName:'Smart Public School Andharkotha', data:localSnapshot(), updatedAt:firebase.firestore.FieldValue.serverTimestamp(), updatedBy:auth.currentUser.uid},{merge:true});
-      status('Cloud Synced',true);
-    } catch(e) { console.error('Cloud sync failed',e); status('Sync Error'); }
-  }
-  function queueSync() {
-    if(applyingCloud || !cloudReady || !auth?.currentUser) return;
-    status('Syncing…'); clearTimeout(syncTimer); syncTimer=setTimeout(pushCloud,900);
-  }
-  async function loadCloud() {
-            showScreenLoader();
-            try {
-    if(!auth?.currentUser) return;
-    try {
-      const snap=await db.doc(SCHOOL_DOC).get();
-      if(snap.exists && snap.data()?.data && typeof snap.data().data==='object') {
-        applyingCloud=true;
-        const cloud=snap.data().data;
-        Object.keys(cloud).forEach(k=>{ if(LOCAL_PREFIXES.some(p=>k.startsWith(p)) && typeof cloud[k]==='string') localStorage.setItem(k,cloud[k]); });
-        applyingCloud=false;
-        // Reload to let the existing app initialize its arrays from the restored cloud data.
-        status('Cloud Loaded',true);
-        setTimeout(()=>location.reload(),500);
-      } else {
-        await pushCloud();
-      }
-    } catch(e) { applyingCloud=false; console.error('Cloud load failed',e); status('Cloud Error'); alert('Cloud data load नहीं हुआ। Firestore Rules और internet connection जाँचें।'); }
-  }
-  window.schoolCloudConnect = async function() {
-    if(!cloudReady) { alert('Firebase initialize नहीं हुआ। Internet connection और Firebase project settings जाँचें।'); return; }
-    if(auth.currentUser) {
-      const choice=confirm('Cloud account connected है। OK = अभी Sync करें, Cancel = Logout');
-      if(choice) await pushCloud(); else await auth.signOut();
-      return;
-    }
-    const email=prompt('School Firebase account का Email दर्ज करें:'); if(!email) return;
-    const password=prompt('Password दर्ज करें:'); if(!password) return;
-    try {
-      await auth.signInWithEmailAndPassword(email.trim(),password);
-    } catch(e) {
-      console.error(e);
-      const create=confirm('Login नहीं हुआ। क्या यह नया account है और आप इसे create करना चाहते हैं?');
-      if(create) {
-        try { await auth.createUserWithEmailAndPassword(email.trim(),password); }
-        catch(err) { alert('Firebase account create नहीं हुआ: '+err.message); }
-      } else alert('Firebase login नहीं हुआ: '+e.message);
-    }
-  };
-  // Keep all current app features working; mirror the existing local data keys to Firestore.
-  const originalSet=Storage.prototype.setItem;
-  Storage.prototype.setItem=function(key,value){ originalSet.call(this,key,value); if(this===localStorage && LOCAL_PREFIXES.some(p=>String(key).startsWith(p))) queueSync(); };
-  const originalRemove=Storage.prototype.removeItem;
-  Storage.prototype.removeItem=function(key){ originalRemove.call(this,key); if(this===localStorage && LOCAL_PREFIXES.some(p=>String(key).startsWith(p))) queueSync(); };
-  if(!firebase.apps.length) firebase.initializeApp(firebaseConfig);
-  auth=firebase.auth(); db=firebase.firestore(); cloudReady=true;
-  auth.onAuthStateChanged(user=>{
-    if(user) { status('Connecting…'); loadCloud(); }
-    else status('Cloud Login');
-  });
-  // Expose a manual sync function for troubleshooting and admin use.
-  window.schoolCloudSyncNow=pushCloud;
-})();
-</script>
+<!-- Duplicate legacy cloud layer removed; primary Firestore sync layer is retained. -->
+
 
 </body>
 </html>
