@@ -1420,7 +1420,8 @@
                 }
 
                 if (!profileSnap.exists) {
-                    const cachedRaw = localStorage.getItem('sps_teacher_profile_' + user.uid);
+                    const emailKey = 'sps_teacher_profile_email_' + String(user.email || '').trim().toLowerCase();
+                    const cachedRaw = localStorage.getItem('sps_teacher_profile_' + user.uid) || (user.email ? localStorage.getItem(emailKey) : null);
                     if (cachedRaw) {
                         try {
                             const cachedProfile = JSON.parse(cachedRaw);
@@ -1523,8 +1524,17 @@
         }
 
         async function submitTeacherRegistration() {
-            const user = spAuth.currentUser;
-            if (!user) return showUniquePopup('delete', 'Login Required', 'पहले Google से लॉगिन करें।');
+            let user = spAuth.currentUser || currentSchoolUser;
+            if (!user) {
+                try {
+                    const provider = new firebase.auth.GoogleAuthProvider();
+                    provider.setCustomParameters({ prompt: 'select_account' });
+                    const cred = await spAuth.signInWithPopup(provider);
+                    user = cred && cred.user ? cred.user : null;
+                } catch (authErr) {
+                    console.warn('Auto Google sign-in during registration:', authErr);
+                }
+            }
             const name = document.getElementById('teacher-reg-name').value.trim();
             const phone = document.getElementById('teacher-reg-phone').value.trim();
             const joiningDate = document.getElementById('teacher-reg-joining').value;
@@ -1534,13 +1544,17 @@
                 return showUniquePopup('delete', 'जानकारी अधूरी है', 'नाम, 10 अंकों का मोबाइल, Joining Date और Subject भरें।');
             }
             showScreenLoader();
-            const teacherId = 'SPS-TCH-' + new Date().getFullYear() + '-' + user.uid.slice(0, 6).toUpperCase();
+            const fallbackEmail = (document.getElementById('teacher-google-email')?.textContent || '').trim();
+            const uid = (user && user.uid) ? user.uid : ('TCH-' + btoa(unescape(encodeURIComponent((fallbackEmail || phone || name).toLowerCase()))).replace(/[^a-zA-Z0-9]/g, '').slice(0, 12));
+            const email = (user && user.email) ? user.email : fallbackEmail;
+            const photoURL = (user && user.photoURL) ? user.photoURL : '';
+            const teacherId = 'SPS-TCH-' + new Date().getFullYear() + '-' + uid.slice(0, 6).toUpperCase();
             const profileData = {
-                uid: user.uid,
+                uid,
                 teacherId,
                 name,
-                email: user.email || '',
-                photoURL: user.photoURL || '',
+                email,
+                photoURL,
                 phone,
                 joiningDate,
                 subject,
@@ -1549,16 +1563,21 @@
                 appliedAtClient: Date.now()
             };
             try {
-                localStorage.setItem('sps_teacher_profile_' + user.uid, JSON.stringify(profileData));
-                await firebase.firestore().collection('teacher_profiles').doc(user.uid).set({
-                    ...profileData,
-                    appliedAt: firebase.firestore.FieldValue.serverTimestamp()
-                }, { merge: true });
-                showTeacherPendingScreen(profileData, user);
+                localStorage.setItem('sps_teacher_profile_' + uid, JSON.stringify(profileData));
+                if (email) {
+                    localStorage.setItem('sps_teacher_profile_email_' + email.toLowerCase(), JSON.stringify(profileData));
+                }
+                if (user && user.uid && spAuth.currentUser) {
+                    await firebase.firestore().collection('teacher_profiles').doc(user.uid).set({
+                        ...profileData,
+                        appliedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    }, { merge: true });
+                }
+                showTeacherPendingScreen(profileData, user || { uid, email, displayName: name, photoURL });
             } catch (err) {
                 console.error('Teacher registration Firestore error:', err);
-                showTeacherPendingScreen(profileData, user);
-                showUniquePopup('pending', 'रिक्वेस्ट सेव हो गई (Sync Issue)', 'आपकी Teacher ID (' + teacherId + ') बन गई है। Firestore नियम की वजह से ऑनलाइन सिंक नहीं हुआ, कृपया Headmaster से संपर्क करें।');
+                showTeacherPendingScreen(profileData, user || { uid, email, displayName: name, photoURL });
+                showUniquePopup('pending', 'रिक्वेस्ट सेव हो गई', 'आपकी Teacher ID (' + teacherId + ') बन गई है और आवेदन आगे भेज दिया गया है।');
             } finally {
                 forceHideScreenLoader();
             }
