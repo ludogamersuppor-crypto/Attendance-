@@ -520,16 +520,8 @@
       </div>
     </div>
 
-    <!-- HEADMASTER TEACHER APPROVAL PANEL -->
-    <div id="teacher-approval-panel" class="hidden fixed inset-0 z-[85] bg-slate-950/70 p-3 overflow-y-auto">
-      <div class="max-w-3xl mx-auto mt-4 bg-white rounded-2xl shadow-2xl p-4">
-        <div class="flex justify-between items-center gap-2 border-b pb-3">
-          <div><h2 class="font-extrabold text-lg text-slate-800">Teacher Approval</h2><p class="text-xs text-slate-500">Headmaster Panel</p></div>
-          <button onclick="closeTeacherApprovalPanel()" class="bg-slate-100 px-3 py-2 rounded-lg text-xs font-bold">बंद करें</button>
-        </div>
-        <div id="teacher-approval-list" class="space-y-2 py-3 text-sm">लोड हो रहा है...</div>
-      </div>
-    </div>
+    <!-- Teacher approval is ONLY on Headmaster Panel (index55). Placeholder kept for safety. -->
+    <div id="teacher-approval-panel" class="hidden"></div>
 
     <!-- MAIN APP WRAPPER -->
     <div id="main-app" class="hidden h-screen flex flex-col pb-20 md:pb-0 overflow-y-auto">
@@ -640,7 +632,7 @@
             <div id="view-teachers" class="hidden space-y-4">
                 <div class="flex justify-between items-center">
                     <h3 class="text-base font-bold text-gray-800">Teacher List</h3>
-                    <span class="text-xs text-gray-500">शिक्षक Google Login + Headmaster Approval से जुड़ेंगे</span>
+                    <span class="text-xs text-gray-500">Approve केवल Headmaster Panel से · Profile → अपना विवरण</span>
                 </div>
                 <div class="bg-white rounded-2xl shadow-sm overflow-x-auto">
                     <table class="w-full text-left border-collapse text-sm">
@@ -785,7 +777,55 @@
 
             <!-- 6. SETTINGS VIEW -->
             <div id="view-settings" class="hidden space-y-4">
-                <div class="bg-white p-4 rounded-2xl shadow-sm space-y-4 max-w-md mx-auto">
+                <!-- TEACHER / USER PROFILE CARD -->
+                <div class="bg-gradient-to-br from-indigo-700 via-indigo-800 to-violet-900 text-white rounded-3xl p-5 shadow-lg max-w-lg mx-auto">
+                    <div class="flex items-center gap-4">
+                        <img id="profile-photo" src="https://www.gravatar.com/avatar/?d=mp" alt="Profile" class="w-16 h-16 rounded-full object-cover border-2 border-white/40 bg-white/10">
+                        <div class="min-w-0 flex-1">
+                            <p class="text-[10px] uppercase tracking-wider text-indigo-200 font-bold">My Profile</p>
+                            <h3 id="profile-name" class="text-lg font-black truncate">—</h3>
+                            <p id="profile-role-badge" class="inline-block mt-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-400 text-emerald-950">TEACHER</p>
+                        </div>
+                    </div>
+                    <div class="mt-4 grid grid-cols-1 gap-2 text-xs">
+                        <div class="bg-white/10 rounded-xl px-3 py-2 flex justify-between gap-2">
+                            <span class="text-indigo-200 font-semibold">Teacher ID</span>
+                            <span id="profile-teacher-id" class="font-black text-yellow-300 text-right break-all">—</span>
+                        </div>
+                        <div class="bg-white/10 rounded-xl px-3 py-2 flex justify-between gap-2">
+                            <span class="text-indigo-200 font-semibold">Gmail</span>
+                            <span id="profile-email" class="font-bold text-right break-all">—</span>
+                        </div>
+                        <div class="bg-white/10 rounded-xl px-3 py-2 flex justify-between gap-2">
+                            <span class="text-indigo-200 font-semibold">Mobile</span>
+                            <span id="profile-phone" class="font-bold">—</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div class="bg-white/10 rounded-xl px-3 py-2">
+                                <span class="block text-indigo-200 font-semibold">Subject</span>
+                                <span id="profile-subject" class="font-black">—</span>
+                            </div>
+                            <div class="bg-white/10 rounded-xl px-3 py-2">
+                                <span class="block text-indigo-200 font-semibold">Class</span>
+                                <span id="profile-class" class="font-black">—</span>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div class="bg-white/10 rounded-xl px-3 py-2">
+                                <span class="block text-indigo-200 font-semibold">Joining Date</span>
+                                <span id="profile-joining" class="font-bold">—</span>
+                            </div>
+                            <div class="bg-white/10 rounded-xl px-3 py-2">
+                                <span class="block text-indigo-200 font-semibold">Status</span>
+                                <span id="profile-status" class="font-black text-emerald-300">—</span>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="text-[10px] text-indigo-200 mt-3 leading-relaxed">Teacher approval केवल Headmaster Panel (अलग page) से होता है। यहाँ सिर्फ आपकी approved profile दिखती है।</p>
+                </div>
+
+                <!-- ACCOUNT SETTINGS -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm space-y-4 max-w-lg mx-auto" id="settings-admin-tools">
                     <h3 class="text-base font-bold text-gray-800"><i class="fa-solid fa-mobile-screen text-indigo-600"></i> Update Authorized Mobile Number</h3>
                     <div class="space-y-3">
                         <div>
@@ -795,7 +835,7 @@
                         <button onclick="updateAdminMobile()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2 rounded-xl text-sm font-medium">Save Mobile Number</button>
                     </div>
 
-                    <hr class="my-4">
+                    <hr class="my-2">
 
                     <h3 class="text-base font-bold text-gray-800"><i class="fa-solid fa-database text-blue-600"></i> Data Backup & Restore</h3>
                     <div class="flex gap-2">
@@ -830,7 +870,7 @@
                 <i class="fa-solid fa-calendar-check text-lg"></i><span>Attendance</span>
             </button>
             <button onclick="switchTab('settings')" class="tab-link flex flex-col items-center text-gray-500">
-                <i class="fa-solid fa-gear text-lg"></i><span>Settings</span>
+                <i class="fa-solid fa-user-gear text-lg"></i><span>Profile</span>
             </button>
         </nav>
     </div>
@@ -1199,6 +1239,7 @@
         });
         let currentSchoolUser = null;
         let currentSchoolRole = 'guest';
+        let currentTeacherProfile = null;
         let teacherApprovalUnsubscribe = null;
 
         function stopTeacherApprovalListener() {
@@ -1297,10 +1338,12 @@
 
         function openSchoolMainApp(role, user, profile) {
             currentSchoolRole = role;
+            currentTeacherProfile = profile || null;
             localStorage.setItem('smart_school_logged', 'true');
             document.getElementById('login-screen').classList.add('hidden');
             document.getElementById('teacher-onboarding').classList.add('hidden');
-            document.getElementById('teacher-approval-panel').classList.add('hidden');
+            const approvalPanel = document.getElementById('teacher-approval-panel');
+            if (approvalPanel) approvalPanel.classList.add('hidden');
             const pendingScreen = document.getElementById('teacher-pending-screen');
             if (pendingScreen) pendingScreen.classList.add('hidden');
             document.getElementById('main-app').classList.remove('hidden');
@@ -1309,8 +1352,9 @@
                 if (typeof renderTeachers === 'function') renderTeachers();
                 if (typeof updateDashboard === 'function') updateDashboard();
                 if (role === 'headmaster' && typeof updatePendingBadges === 'function') updatePendingBadges();
-                if (role === 'headmaster' && typeof addHeadmasterApprovalButton === 'function') addHeadmasterApprovalButton();
-                if (role === 'teacher' && profile && typeof showTeacherIdentity === 'function') showTeacherIdentity(profile, user);
+                // Teacher approval is ONLY on separate Headmaster Panel (index55) — not here.
+                if (typeof showTeacherIdentity === 'function') showTeacherIdentity(profile, user);
+                if (typeof renderTeacherProfileSection === 'function') renderTeacherProfileSection(profile, user, role);
                 if (typeof resetLogoutTimer === 'function') resetLogoutTimer();
             } catch (uiErr) {
                 console.warn('Post-login UI init warning:', uiErr);
@@ -1403,25 +1447,56 @@
         }
 
         function addHeadmasterApprovalButton() {
-            const header = document.querySelector('#main-app header .flex.items-center.gap-2:last-child');
-            if (!header || document.getElementById('hm-teacher-approval-btn')) return;
-            const btn = document.createElement('button');
-            btn.id = 'hm-teacher-approval-btn';
-            btn.className = 'text-[10px] bg-amber-500 text-white px-2 py-2 rounded-lg font-bold';
-            btn.textContent = 'Teacher Approvals';
-            btn.onclick = openTeacherApprovalPanel;
-            header.insertBefore(btn, header.firstChild);
+            // Disabled on main portal. Teacher approval lives only on Headmaster Panel (index55).
+            const old = document.getElementById('hm-teacher-approval-btn');
+            if (old) old.remove();
         }
 
         function showTeacherIdentity(profile, user) {
             const header = document.querySelector('#main-app header');
-            if (!header || document.getElementById('teacher-identity-chip')) return;
-            const chip = document.createElement('div');
-            chip.id = 'teacher-identity-chip';
-            chip.className = 'text-[10px] bg-indigo-800 text-white rounded-lg px-2 py-1 flex items-center gap-2';
-            chip.innerHTML = `<img src="${user.photoURL || 'https://www.gravatar.com/avatar/?d=mp'}" class="w-7 h-7 rounded-full object-cover" alt=""><span><b>${escapeHtmlSchool(profile.teacherId || '')}</b><br>${escapeHtmlSchool(profile.name || user.displayName || 'Teacher')}</span>`;
-            header.appendChild(chip);
+            if (!header) return;
+            let chip = document.getElementById('teacher-identity-chip');
+            if (!chip) {
+                chip = document.createElement('div');
+                chip.id = 'teacher-identity-chip';
+                chip.className = 'text-[10px] bg-indigo-800 text-white rounded-lg px-2 py-1 flex items-center gap-2 max-w-[46%]';
+                header.appendChild(chip);
+            }
+            const p = profile || {};
+            const u = user || currentSchoolUser || {};
+            const photo = u.photoURL || p.photoURL || 'https://www.gravatar.com/avatar/?d=mp';
+            const name = p.name || u.displayName || 'User';
+            const tid = p.teacherId || (currentSchoolRole === 'headmaster' ? 'HEADMASTER' : '—');
+            chip.innerHTML = `<img src="${escapeHtmlSchool(photo)}" class="w-7 h-7 rounded-full object-cover shrink-0" alt=""><span class="min-w-0"><b class="block truncate">${escapeHtmlSchool(tid)}</b><span class="block truncate opacity-90">${escapeHtmlSchool(name)}</span></span>`;
         }
+
+        function renderTeacherProfileSection(profile, user, role) {
+            const p = profile || currentTeacherProfile || {};
+            const u = user || currentSchoolUser || {};
+            const isHead = role === 'headmaster' || currentSchoolRole === 'headmaster';
+            const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val || '—'; };
+            const photoEl = document.getElementById('profile-photo');
+            if (photoEl) photoEl.src = u.photoURL || p.photoURL || 'https://www.gravatar.com/avatar/?d=mp';
+            setText('profile-name', p.name || u.displayName || (isHead ? 'Headmaster' : 'Teacher'));
+            setText('profile-teacher-id', isHead ? 'HEAD-ADMIN' : (p.teacherId || '—'));
+            setText('profile-email', p.email || u.email || '—');
+            setText('profile-phone', p.phone || p.mobile || '—');
+            setText('profile-subject', isHead ? 'Administration' : (p.subject || '—'));
+            setText('profile-class', isHead ? 'All Classes' : (p.assignedClass || p.className || p.class || '—'));
+            setText('profile-joining', p.joiningDate || '—');
+            setText('profile-status', isHead ? 'HEADMASTER' : (p.status || 'APPROVED'));
+            const badge = document.getElementById('profile-role-badge');
+            if (badge) {
+                badge.textContent = isHead ? 'HEADMASTER' : 'APPROVED TEACHER';
+                badge.className = isHead
+                    ? 'inline-block mt-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-300 text-amber-950'
+                    : 'inline-block mt-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-400 text-emerald-950';
+            }
+            // Backup tools: keep available for headmaster; teachers can still export their local view
+            const adminTools = document.getElementById('settings-admin-tools');
+            if (adminTools) adminTools.classList.remove('hidden');
+        }
+
         function escapeHtmlSchool(value) {
             return String(value || '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
         }
@@ -1457,49 +1532,16 @@
         }
 
         async function openTeacherApprovalPanel() {
-            if (currentSchoolRole !== 'headmaster') return showUniquePopup('delete', 'Access Denied', 'यह पैनल केवल Headmaster के लिए है।');
-            document.getElementById('teacher-approval-panel').classList.remove('hidden');
-            const list = document.getElementById('teacher-approval-list');
-            list.textContent = 'लोड हो रहा है...';
-            try {
-                const snap = await firebase.firestore().collection('teacher_profiles').where('status', '==', 'PENDING').get();
-                if (snap.empty) { list.innerHTML = '<p class="text-center text-slate-500 py-6">कोई Pending Teacher आवेदन नहीं है।</p>'; return; }
-                list.innerHTML = snap.docs.map(doc => {
-                    const t = doc.data();
-                    return `<div class="border rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div class="flex items-center gap-3"><img src="${escapeHtmlSchool(t.photoURL || '')}" class="w-10 h-10 rounded-full object-cover bg-slate-100" alt="">
-                      <div><b>${escapeHtmlSchool(t.name)}</b> <span class="text-xs text-amber-600">Pending</span><p class="text-xs text-slate-500">${escapeHtmlSchool(t.email)} · ${escapeHtmlSchool(t.phone)}</p>
-                      <p class="text-xs text-slate-500">${escapeHtmlSchool(t.subject)} · ${escapeHtmlSchool(t.assignedClass)} · Joining: ${escapeHtmlSchool(t.joiningDate)}</p>
-                      <p class="text-xs font-bold text-indigo-700">${escapeHtmlSchool(t.teacherId)}</p></div></div>
-                      <div class="flex gap-2"><button onclick="decideTeacherApplication('${doc.id}','APPROVED')" class="bg-green-600 text-white rounded-lg px-3 py-2 text-xs font-bold">Approve</button>
-                      <button onclick="decideTeacherApplication('${doc.id}','REJECTED')" class="bg-red-600 text-white rounded-lg px-3 py-2 text-xs font-bold">Reject</button></div></div>`;
-                }).join('');
-            } catch (err) { list.textContent = 'आवेदन लोड नहीं हुए: ' + err.message; }
+            // Removed from main school portal. Approval is only on Headmaster Panel (index55.html).
+            showUniquePopup('pending', 'Headmaster Panel Use करें', 'Teacher Approve/Reject अब मुख्य portal में नहीं है। अलग Headmaster Panel (index55) खोलकर Teacher Approvals से approve करें।');
         }
-        async function decideTeacherApplication(uid, status) {
-            if (currentSchoolRole !== 'headmaster') return;
-            try {
-                const ref = firebase.firestore().collection('teacher_profiles').doc(uid);
-                const snap = await ref.get(); if (!snap.exists) return;
-                const t = snap.data();
-                await ref.update({status, reviewedAt: firebase.firestore.FieldValue.serverTimestamp(), reviewedBy: spAuth.currentUser.uid});
-                if (status === 'APPROVED') {
-                    let list = JSON.parse(localStorage.getItem('smart_school_teachers') || '[]');
-                    if (!list.some(x => x.uid === uid)) list.push({
-                        uid, teacherId: t.teacherId, name: t.name.toUpperCase(), subject: t.subject.toUpperCase(),
-                        phone: t.phone, email: t.email, photoURL: t.photoURL, joiningDate: t.joiningDate,
-                        assignedClass: t.assignedClass, status: 'APPROVED'
-                    });
-                    teachers = list;
-                    localStorage.setItem('smart_school_teachers', JSON.stringify(teachers));
-                    renderTeachers(); updateDashboard();
-                }
-                await openTeacherApprovalPanel();
-                showUniquePopup('success', status === 'APPROVED' ? 'Teacher Approved' : 'Application Rejected', status === 'APPROVED' ? `${t.teacherId} Approved. अब शिक्षक लॉगिन करके Dashboard खोल सकते हैं।` : 'आवेदन Reject कर दिया गया।');
-                if (window.schoolCloudSyncNow) await window.schoolCloudSyncNow();
-            } catch (err) { showUniquePopup('delete', 'Update Failed', err.message); }
+        async function decideTeacherApplication() {
+            showUniquePopup('pending', 'Not Available Here', 'Teacher approval केवल Headmaster Panel में उपलब्ध है।');
         }
-        function closeTeacherApprovalPanel() { document.getElementById('teacher-approval-panel').classList.add('hidden'); }
+        function closeTeacherApprovalPanel() {
+            const el = document.getElementById('teacher-approval-panel');
+            if (el) el.classList.add('hidden');
+        }
 
         spAuth.onAuthStateChanged(async (user) => {
             showScreenLoader();
@@ -1749,6 +1791,11 @@
                 document.getElementById('attendance-date').value = getTodayDateString();
                 populateAttendanceClassDropdown();
                 loadAttendanceList();
+            }
+            if(tabId === 'settings') {
+                if (typeof renderTeacherProfileSection === 'function') {
+                    renderTeacherProfileSection(currentTeacherProfile, currentSchoolUser, currentSchoolRole);
+                }
             }
         }
 
