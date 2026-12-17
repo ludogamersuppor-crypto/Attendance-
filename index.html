@@ -82,9 +82,75 @@
           body.adm-printing #adm-print-template,body.adm-printing #adm-print-template *{visibility:visible!important;}
           body.adm-printing #adm-print-template{display:block!important;position:absolute;left:0;top:0;width:100%;background:#fff;padding:20px;}
         }
+
+        #global-loader-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 1;
+            transition: opacity 0.2s ease;
+        }
+        #global-loader-overlay.loader-hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .loader-spinner {
+            width: 52px;
+            height: 52px;
+            border: 5px solid rgba(255, 255, 255, 0.22);
+            border-top-color: #facc15;
+            border-radius: 50%;
+            animation: spinRing 0.75s linear infinite;
+        }
+        @keyframes spinRing {
+            to { transform: rotate(360deg); }
+        }
+
+        #global-loader-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 1;
+            transition: opacity 0.2s ease;
+        }
+        #global-loader-overlay.loader-hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .loader-spinner {
+            width: 52px;
+            height: 52px;
+            border: 5px solid rgba(255, 255, 255, 0.22);
+            border-top-color: #facc15;
+            border-radius: 50%;
+            animation: spinRing 0.75s linear infinite;
+        }
+        @keyframes spinRing {
+            to { transform: rotate(360deg); }
+        }
     </style>
 </head>
 <body class="bg-gray-100 font-sans transition-colors duration-300" id="body-theme">
+    <!-- FULL SCREEN SPINNER OVERLAY (NO TEXT) -->
+    <div id="global-loader-overlay" aria-hidden="true">
+        <div class="loader-spinner"></div>
+    </div>
+
+    <!-- FULL SCREEN SPINNER OVERLAY (NO TEXT) -->
+    <div id="global-loader-overlay" aria-hidden="true">
+        <div class="loader-spinner"></div>
+    </div>
+
 
     <!-- UNIVERSAL DYNAMIC POPUP MODAL -->
     <div id="dynamic-popup" class="fixed inset-0 bg-black/60 backdrop-blur-md hidden flex items-center justify-center p-4 z-50 transition-all duration-300">
@@ -809,6 +875,76 @@
 
     <!-- JavaScript -->
     <script>
+
+        let __loaderCount = 0;
+        let __loaderSafetyTimer = null;
+        function showScreenLoader() {
+            __loaderCount++;
+            const el = document.getElementById('global-loader-overlay');
+            if (el) el.classList.remove('loader-hidden');
+            clearTimeout(__loaderSafetyTimer);
+            __loaderSafetyTimer = setTimeout(() => {
+                __loaderCount = 0;
+                forceHideScreenLoader();
+            }, 12000);
+        }
+        function hideScreenLoader() {
+            __loaderCount = Math.max(0, __loaderCount - 1);
+            if (__loaderCount === 0) {
+                forceHideScreenLoader();
+            }
+        }
+        function forceHideScreenLoader() {
+            __loaderCount = 0;
+            clearTimeout(__loaderSafetyTimer);
+            const el = document.getElementById('global-loader-overlay');
+            if (el) el.classList.add('loader-hidden');
+        }
+        window.addEventListener('DOMContentLoaded', () => {
+            showScreenLoader();
+            window.addEventListener('load', () => {
+                setTimeout(hideScreenLoader, 250);
+            });
+        });
+        window.addEventListener('beforeunload', () => {
+            showScreenLoader();
+        });
+
+
+        let __loaderCount = 0;
+        let __loaderSafetyTimer = null;
+        function showScreenLoader() {
+            __loaderCount++;
+            const el = document.getElementById('global-loader-overlay');
+            if (el) el.classList.remove('loader-hidden');
+            clearTimeout(__loaderSafetyTimer);
+            __loaderSafetyTimer = setTimeout(() => {
+                __loaderCount = 0;
+                forceHideScreenLoader();
+            }, 12000);
+        }
+        function hideScreenLoader() {
+            __loaderCount = Math.max(0, __loaderCount - 1);
+            if (__loaderCount === 0) {
+                forceHideScreenLoader();
+            }
+        }
+        function forceHideScreenLoader() {
+            __loaderCount = 0;
+            clearTimeout(__loaderSafetyTimer);
+            const el = document.getElementById('global-loader-overlay');
+            if (el) el.classList.add('loader-hidden');
+        }
+        window.addEventListener('DOMContentLoaded', () => {
+            showScreenLoader();
+            window.addEventListener('load', () => {
+                setTimeout(hideScreenLoader, 250);
+            });
+        });
+        window.addEventListener('beforeunload', () => {
+            showScreenLoader();
+        });
+
         setInterval(() => {
             document.getElementById('live-clock').innerText = new Date().toLocaleTimeString();
         }, 1000);
@@ -1061,6 +1197,7 @@
         }
         const spAuth = firebase.auth();
         async function handleGoogleSignIn() {
+            showScreenLoader();
             const provider = new firebase.auth.GoogleAuthProvider();
             provider.setCustomParameters({ prompt: 'select_account' });
             try {
@@ -1070,6 +1207,7 @@
             }
         }
         spAuth.onAuthStateChanged((user) => {
+            showScreenLoader();
             if (user) {
                 localStorage.setItem('smart_school_logged', 'true');
                 document.getElementById('login-screen').classList.add('hidden');
@@ -1082,6 +1220,7 @@
                 document.getElementById('main-app').classList.add('hidden');
                 document.getElementById('login-screen').classList.remove('hidden');
             }
+            hideScreenLoader();
         });
 
         function handleLogin() {
@@ -2286,7 +2425,84 @@
                     </div>
 
                     <button onclick="window.print()" class="print-btn no-print"><i class="fa-solid fa-print"></i> Print / Download PDF Letter</button>
-                </body>
+                
+<script>
+(() => {
+  'use strict';
+  const DOC_REF = firebase.firestore().doc('schools/smart-public-school-andharkotha/shared/appData');
+
+  async function pullDirectFromFirestoreSP() {
+    if (!spAuth.currentUser) return;
+    showScreenLoader();
+    try {
+      const snap = await DOC_REF.get();
+      const d = (snap.exists && snap.data()?.data) ? snap.data().data : {};
+      if (d.smart_school_students) students = JSON.parse(d.smart_school_students) || [];
+      if (d.smart_school_teachers) teachers = JSON.parse(d.smart_school_teachers) || [];
+      if (d.smart_school_attendance) attendanceRecords = JSON.parse(d.smart_school_attendance) || {};
+      if (d.smart_school_teacher_attendance) teacherAttendanceRecords = JSON.parse(d.smart_school_teacher_attendance) || {};
+      if (d.sps_school_status) schoolStatusRecords = JSON.parse(d.sps_school_status) || {};
+      if (d.sps_event_gallery) eventGallery = JSON.parse(d.sps_event_gallery) || eventGallery;
+      if (d.sps_student_leaves) studentLeaveRequests = JSON.parse(d.sps_student_leaves) || [];
+      if (d.sps_teacher_leaves) teacherLeaveRequests = JSON.parse(d.sps_teacher_leaves) || [];
+      if (d.sps_student_approvals) studentApprovalRequests = JSON.parse(d.sps_student_approvals) || [];
+      if (d.sps_student_complaints) studentComplaints = JSON.parse(d.sps_student_complaints) || [];
+      if (d.sps_school_circulars) schoolCirculars = JSON.parse(d.sps_school_circulars) || [];
+      if (d.sps_extended_time_limits) extendedTimeLimits = JSON.parse(d.sps_extended_time_limits) || {};
+      if (d.sps_edit_limits) editLimits = JSON.parse(d.sps_edit_limits) || {};
+      if (d.sps_admission_applications) mergedAdmissions = JSON.parse(d.sps_admission_applications) || [];
+
+      if (typeof checkActiveCircularBanner === 'function') checkActiveCircularBanner();
+      if (typeof renderPublicGallery === 'function') renderPublicGallery();
+      if (typeof renderAdminGallery === 'function') renderAdminGallery();
+      if (typeof updateDashboard === 'function') updateDashboard();
+      if (typeof updatePendingBadges === 'function') updatePendingBadges();
+    } finally {
+      hideScreenLoader();
+    }
+  }
+
+  async function pushDirectToFirestoreSP() {
+    if (!spAuth.currentUser) return;
+    showScreenLoader();
+    try {
+      const payload = {
+        smart_school_students: JSON.stringify(students),
+        smart_school_teachers: JSON.stringify(teachers),
+        smart_school_attendance: JSON.stringify(attendanceRecords),
+        smart_school_teacher_attendance: JSON.stringify(teacherAttendanceRecords),
+        sps_school_status: JSON.stringify(schoolStatusRecords),
+        sps_event_gallery: JSON.stringify(eventGallery),
+        sps_student_leaves: JSON.stringify(studentLeaveRequests),
+        sps_teacher_leaves: JSON.stringify(teacherLeaveRequests),
+        sps_student_approvals: JSON.stringify(studentApprovalRequests),
+        sps_student_complaints: JSON.stringify(studentComplaints),
+        sps_school_circulars: JSON.stringify(schoolCirculars),
+        sps_extended_time_limits: JSON.stringify(extendedTimeLimits),
+        sps_edit_limits: JSON.stringify(editLimits),
+        sps_admission_applications: JSON.stringify(mergedAdmissions)
+      };
+      await DOC_REF.set({
+        schoolName: 'Smart Public School Andharkotha',
+        data: payload,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        updatedBy: spAuth.currentUser.email || spAuth.currentUser.uid
+      }, { merge: true });
+    } finally {
+      hideScreenLoader();
+    }
+  }
+
+  window.schoolCloudSyncNow = pushDirectToFirestoreSP;
+  spAuth.onAuthStateChanged((user) => {
+    if (user) {
+      pullDirectFromFirestoreSP();
+    }
+  });
+})();
+</script>
+
+</body>
                 </html>
             `;
             printWindow.document.write(html);
@@ -3128,6 +3344,8 @@
     return data;
   }
   async function pushCloud() {
+            showScreenLoader();
+            try {
     if(!cloudReady || !auth?.currentUser || applyingCloud) return;
     try {
       await db.doc(SCHOOL_DOC).set({schoolName:'Smart Public School Andharkotha', data:localSnapshot(), updatedAt:firebase.firestore.FieldValue.serverTimestamp(), updatedBy:auth.currentUser.uid},{merge:true});
@@ -3139,6 +3357,8 @@
     status('Syncing…'); clearTimeout(syncTimer); syncTimer=setTimeout(pushCloud,900);
   }
   async function loadCloud() {
+            showScreenLoader();
+            try {
     if(!auth?.currentUser) return;
     try {
       const snap=await db.doc(SCHOOL_DOC).get();
