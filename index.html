@@ -935,7 +935,8 @@
 
 
         setInterval(() => {
-            document.getElementById('live-clock').innerText = new Date().toLocaleTimeString();
+            const clockEl = document.getElementById('live-clock');
+            if (clockEl) clockEl.innerText = new Date().toLocaleTimeString();
         }, 1000);
 
         function getTodayDateString() {
@@ -1119,27 +1120,41 @@
                 localStorage.setItem('sps_admin_mobile', '9798377142');
             }
 
-            let students = JSON.parse(localStorage.getItem('smart_school_students')) || [];
-            students.forEach(s => {
-                if(s.name) s.name = s.name.toUpperCase();
-                if(s.parentName) s.parentName = s.parentName.toUpperCase();
-                if(s.className) s.className = s.className.toUpperCase().trim();
-                if(!s.status) s.status = 'APPROVED';
-            });
-            localStorage.setItem('smart_school_students', JSON.stringify(students));
+            // Normalize stored data. Prefer updating global arrays when they already exist.
+            try {
+                const normalizedStudents = JSON.parse(localStorage.getItem('smart_school_students')) || [];
+                normalizedStudents.forEach(s => {
+                    if(s.name) s.name = s.name.toUpperCase();
+                    if(s.parentName) s.parentName = s.parentName.toUpperCase();
+                    if(s.className) s.className = s.className.toUpperCase().trim();
+                    if(!s.status) s.status = 'APPROVED';
+                });
+                localStorage.setItem('smart_school_students', JSON.stringify(normalizedStudents));
+                if (typeof students !== 'undefined') {
+                    students.length = 0;
+                    Array.prototype.push.apply(students, normalizedStudents);
+                }
 
-            let teachers = JSON.parse(localStorage.getItem('smart_school_teachers')) || [];
-            teachers.forEach(t => {
-                if(t.name) t.name = t.name.toUpperCase();
-                if(t.subject) t.subject = t.subject.toUpperCase();
-            });
-            localStorage.setItem('smart_school_teachers', JSON.stringify(teachers));
+                const normalizedTeachers = JSON.parse(localStorage.getItem('smart_school_teachers')) || [];
+                normalizedTeachers.forEach(t => {
+                    if(t.name) t.name = t.name.toUpperCase();
+                    if(t.subject) t.subject = t.subject.toUpperCase();
+                });
+                localStorage.setItem('smart_school_teachers', JSON.stringify(normalizedTeachers));
+                if (typeof teachers !== 'undefined') {
+                    teachers.length = 0;
+                    Array.prototype.push.apply(teachers, normalizedTeachers);
+                }
+            } catch (normErr) {
+                console.warn('Data normalize skipped:', normErr);
+            }
 
-            checkActiveCircularBanner();
-            cleanupExpiredRequestsAndClean();
-            populateAdminClassFilterDropdown();
+            try { checkActiveCircularBanner(); } catch (e) {}
+            try { cleanupExpiredRequestsAndClean(); } catch (e) {}
+            try { populateAdminClassFilterDropdown(); } catch (e) {}
 
             // Firebase Auth state now controls access; do not trust a stale localStorage login flag.
+            forceHideScreenLoader();
         };
 
         function populateAdminClassFilterDropdown() {
@@ -1260,33 +1275,73 @@
             const provider = new firebase.auth.GoogleAuthProvider();
             provider.setCustomParameters({ prompt: 'select_account' });
             try {
-                await spAuth.signInWithRedirect(provider);
-            } catch (err) {
+                // Prefer popup first so routing finishes on the same page (no redirect race).
                 try {
                     const cred = await spAuth.signInWithPopup(provider);
                     if (cred && cred.user) {
                         await routeSchoolUser(cred.user);
-                        hideScreenLoader();
+                        forceHideScreenLoader();
                         return;
                     }
                 } catch (popupErr) {
-                    hideScreenLoader();
-                    showUniquePopup('delete', 'Sign-In Failed', popupErr.message || err.message || 'Google login नहीं हो पाया।');
+                    console.warn('Popup sign-in failed, trying redirect:', popupErr);
+                    await spAuth.signInWithRedirect(provider);
                     return;
                 }
-                hideScreenLoader();
+                forceHideScreenLoader();
+            } catch (err) {
+                forceHideScreenLoader();
                 showUniquePopup('delete', 'Sign-In Failed', err.message || 'Google login नहीं हो पाया।');
             }
         }
 
-        async function routeSchoolUser(user) {
-            currentSchoolUser = user;
-            stopTeacherApprovalListener();
+        function openSchoolMainApp(role, user, profile) {
+            currentSchoolRole = role;
+            localStorage.setItem('smart_school_logged', 'true');
             document.getElementById('login-screen').classList.add('hidden');
             document.getElementById('teacher-onboarding').classList.add('hidden');
             document.getElementById('teacher-approval-panel').classList.add('hidden');
             const pendingScreen = document.getElementById('teacher-pending-screen');
             if (pendingScreen) pendingScreen.classList.add('hidden');
+            document.getElementById('main-app').classList.remove('hidden');
+            try {
+                if (typeof renderAdminGallery === 'function') renderAdminGallery();
+                if (typeof renderTeachers === 'function') renderTeachers();
+                if (typeof updateDashboard === 'function') updateDashboard();
+                if (role === 'headmaster' && typeof updatePendingBadges === 'function') updatePendingBadges();
+                if (role === 'headmaster' && typeof addHeadmasterApprovalButton === 'function') addHeadmasterApprovalButton();
+                if (role === 'teacher' && profile && typeof showTeacherIdentity === 'function') showTeacherIdentity(profile, user);
+                if (typeof resetLogoutTimer === 'function') resetLogoutTimer();
+            } catch (uiErr) {
+                console.warn('Post-login UI init warning:', uiErr);
+            }
+            forceHideScreenLoader();
+        }
+
+        function openTeacherOnboardingScreen(user) {
+            currentSchoolRole = 'new-teacher';
+            document.getElementById('main-app').classList.add('hidden');
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('teacher-approval-panel').classList.add('hidden');
+            const pendingScreen = document.getElementById('teacher-pending-screen');
+            if (pendingScreen) pendingScreen.classList.add('hidden');
+            const emailEl = document.getElementById('teacher-google-email');
+            if (emailEl) emailEl.textContent = user.email || '';
+            const photo = document.getElementById('teacher-google-photo');
+            if (photo) photo.src = user.photoURL || 'https://www.gravatar.com/avatar/?d=mp';
+            const nameInput = document.getElementById('teacher-reg-name');
+            if (nameInput && !nameInput.value) nameInput.value = user.displayName || '';
+            document.getElementById('teacher-onboarding').classList.remove('hidden');
+            forceHideScreenLoader();
+        }
+
+        async function routeSchoolUser(user) {
+            if (!user) return;
+            currentSchoolUser = user;
+            stopTeacherApprovalListener();
+
+            const email = String(user.email || '').trim().toLowerCase();
+            const isHeadmasterEmail = email === 'bmd25403@gmail.com';
 
             try {
                 const db = firebase.firestore();
@@ -1295,51 +1350,55 @@
                     const adminSnap = await db.collection('admins').doc(user.uid).get();
                     adminData = adminSnap.exists ? adminSnap.data() : null;
                 } catch (adminCheckError) {
-                    // A teacher may not have permission to read the admin directory; continue with their own profile.
+                    // Teachers often cannot read admins collection — expected with strict rules.
                     console.warn('Admin role check skipped:', adminCheckError);
                 }
                 const role = String(adminData?.role || '').toLowerCase();
-                const isHeadmasterEmail = String(user.email || '').trim().toLowerCase() === 'bmd25403@gmail.com';
 
                 if (isHeadmasterEmail || (adminData && ['headmaster', 'admin'].includes(role))) {
-                    currentSchoolRole = 'headmaster';
-                    localStorage.setItem('smart_school_logged', 'true');
-                    document.getElementById('main-app').classList.remove('hidden');
-                    renderAdminGallery(); renderTeachers(); updateDashboard(); updatePendingBadges(); resetLogoutTimer();
-                    addHeadmasterApprovalButton();
+                    openSchoolMainApp('headmaster', user, null);
                     return;
                 }
 
-                const profileRef = db.collection('teacher_profiles').doc(user.uid);
-                const profileSnap = await profileRef.get();
+                let profileSnap = null;
+                try {
+                    profileSnap = await db.collection('teacher_profiles').doc(user.uid).get();
+                } catch (profileErr) {
+                    console.error('teacher_profiles read failed:', profileErr);
+                    // Do not bounce to login (looks like login worked but nothing opened).
+                    openTeacherOnboardingScreen(user);
+                    showUniquePopup('pending', 'Profile Load Issue', 'Firestore से teacher profile नहीं पढ़ पाया। Rules / internet जाँचें। Registration screen खोली गई है। ' + (profileErr.message || ''));
+                    return;
+                }
+
                 if (!profileSnap.exists) {
-                    currentSchoolRole = 'new-teacher';
-                    document.getElementById('main-app').classList.add('hidden');
-                    document.getElementById('teacher-google-email').textContent = user.email || '';
-                    const photo = document.getElementById('teacher-google-photo');
-                    photo.src = user.photoURL || 'https://www.gravatar.com/avatar/?d=mp';
-                    document.getElementById('teacher-reg-name').value = user.displayName || '';
-                    document.getElementById('teacher-onboarding').classList.remove('hidden');
+                    openTeacherOnboardingScreen(user);
                     return;
                 }
 
-                const profile = profileSnap.data();
+                const profile = profileSnap.data() || {};
                 if (profile.status !== 'APPROVED') {
+                    document.getElementById('login-screen').classList.add('hidden');
+                    document.getElementById('main-app').classList.add('hidden');
+                    document.getElementById('teacher-onboarding').classList.add('hidden');
                     showTeacherPendingScreen(profile, user);
+                    forceHideScreenLoader();
                     return;
                 }
 
-                currentSchoolRole = 'teacher';
-                localStorage.setItem('smart_school_logged', 'true');
                 localStorage.setItem('sps_current_teacher_uid', user.uid);
-                document.getElementById('main-app').classList.remove('hidden');
-                renderAdminGallery(); renderTeachers(); updateDashboard(); resetLogoutTimer();
-                showTeacherIdentity(profile, user);
+                openSchoolMainApp('teacher', user, profile);
             } catch (err) {
                 console.error('School login routing failed:', err);
-                document.getElementById('main-app').classList.add('hidden');
-                document.getElementById('login-screen').classList.remove('hidden');
-                showUniquePopup('delete', 'Login Verification Failed', 'Firestore में admins/teacher_profiles पढ़ने में समस्या हुई। Rules और internet जाँचें। ' + (err.message || ''));
+                // Headmaster email must never stay locked out because of Firestore rules.
+                if (isHeadmasterEmail) {
+                    openSchoolMainApp('headmaster', user, null);
+                    showUniquePopup('pending', 'Partial Login', 'Dashboard खोल दिया गया है, लेकिन Firestore sync में समस्या है। Rules जाँचें।');
+                    return;
+                }
+                // Avoid login-screen loop for already-authenticated users.
+                openTeacherOnboardingScreen(user);
+                showUniquePopup('delete', 'Login Verification Issue', 'Firestore rules या internet में समस्या है। Registration screen खोली गई है। ' + (err.message || ''));
             }
         }
 
@@ -1445,9 +1504,11 @@
         spAuth.onAuthStateChanged(async (user) => {
             showScreenLoader();
             try {
-                if (user) await routeSchoolUser(user);
-                else {
-                    currentSchoolUser = null; currentSchoolRole = 'guest';
+                if (user) {
+                    await routeSchoolUser(user);
+                } else {
+                    currentSchoolUser = null;
+                    currentSchoolRole = 'guest';
                     localStorage.removeItem('smart_school_logged');
                     document.getElementById('main-app').classList.add('hidden');
                     document.getElementById('login-screen').classList.remove('hidden');
@@ -1456,7 +1517,12 @@
                     const ps = document.getElementById('teacher-pending-screen');
                     if (ps) ps.classList.add('hidden');
                 }
-            } finally { hideScreenLoader(); }
+            } catch (authRouteErr) {
+                console.error('onAuthStateChanged routing error:', authRouteErr);
+            } finally {
+                // Always clear overlay so UI is never stuck behind the spinner.
+                forceHideScreenLoader();
+            }
         });
 
         function handleLogin() {
