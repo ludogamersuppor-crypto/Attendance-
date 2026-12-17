@@ -1867,9 +1867,30 @@
             select.innerHTML = classes.map(c => `<option value="${c}" ${c === lastClass ? 'selected' : ''}>${c}</option>`).join('');
         }
 
+
+        function getActiveLoggedInTeacherName() {
+            const role = String(currentSchoolRole || '').toLowerCase();
+            if (role === 'headmaster') return '';
+            const p = currentTeacherProfile || {};
+            const u = currentSchoolUser || spAuth.currentUser || {};
+            const rawName = (p.name || u.displayName || '').trim().toUpperCase();
+            return rawName;
+        }
+
         function populateTeacherDropdown(selectedVal = '') {
-            const lastTeacher = selectedVal || localStorage.getItem('sps_last_teacher') || '';
             const select = document.getElementById('s-added-by');
+            if (!select) return;
+            const loggedName = getActiveLoggedInTeacherName();
+            if (loggedName) {
+                const matched = teachers.find(t => String(t.name || '').trim().toUpperCase() === loggedName);
+                const label = matched ? `${matched.name} (${matched.subject})` : loggedName;
+                select.innerHTML = `<option value="${loggedName}" selected>${label}</option>`;
+                select.value = loggedName;
+                select.disabled = true;
+                return;
+            }
+            select.disabled = false;
+            const lastTeacher = selectedVal || localStorage.getItem('sps_last_teacher') || '';
             if(teachers.length === 0) {
                 select.innerHTML = `<option value="">पहले शिक्षक (Teachers) जोड़ें!</option>`;
             } else {
@@ -2096,7 +2117,8 @@
 
         function saveStudentData() {
             const index = parseInt(document.getElementById('edit-index').value);
-            const addedBy = document.getElementById('s-added-by').value;
+            const loggedName = getActiveLoggedInTeacherName();
+            const addedBy = loggedName || document.getElementById('s-added-by').value;
             const className = document.getElementById('s-class').value.toUpperCase().trim();
             
             if(!addedBy) return showUniquePopup('delete', 'शिक्षक चुनें!', 'कृपया जोड़ रहे शिक्षक का नाम चुनें।');
@@ -2373,7 +2395,12 @@
         }
 
         function handleCategoryChange() {
-            const category = document.getElementById('att-category').value;
+            const categorySelect = document.getElementById('att-category');
+            const loggedName = getActiveLoggedInTeacherName();
+            if (loggedName && categorySelect && categorySelect.value === 'teacher') {
+                categorySelect.value = 'student';
+            }
+            const category = categorySelect.value;
             const classContainer = document.getElementById('att-class-container');
             if(category === 'teacher') {
                 classContainer.classList.add('hidden');
@@ -2532,6 +2559,10 @@
         }
 
         function teacherClockAction(index, action) {
+            const loggedName = getActiveLoggedInTeacherName();
+            if (loggedName) {
+                return showUniquePopup('delete', 'अनुमति नहीं है', 'शिक्षक लॉगिन से दूसरे शिक्षक की हाजिरी दर्ज नहीं की जा सकती।');
+            }
             const today = getTodayDateString();
             if(!teachers[index]) return;
             if(schoolStatusRecords[today] === 'CLOSED') return showUniquePopup('pending', 'School Closed', 'आज स्कूल बंद है, इसलिए शिक्षक अटेंडेंस दर्ज नहीं हो सकती।');
@@ -2704,10 +2735,20 @@
 
         function openTeacherLeaveModal() {
             const select = document.getElementById('teacher-self-select');
-            if(teachers.length === 0) {
-                select.innerHTML = `<option value="">कोई शिक्षक मौजूद नहीं है</option>`;
+            const loggedName = getActiveLoggedInTeacherName();
+            if (loggedName) {
+                const matched = teachers.find(t => String(t.name || '').trim().toUpperCase() === loggedName);
+                const label = matched ? `${matched.name} (${matched.subject})` : loggedName;
+                select.innerHTML = `<option value="${loggedName}" selected>${label}</option>`;
+                select.value = loggedName;
+                select.disabled = true;
             } else {
-                select.innerHTML = teachers.map(t => `<option value="${t.name}">${t.name} (${t.subject})</option>`).join('');
+                select.disabled = false;
+                if(teachers.length === 0) {
+                    select.innerHTML = `<option value="">कोई शिक्षक मौजूद नहीं है</option>`;
+                } else {
+                    select.innerHTML = teachers.map(t => `<option value="${t.name}">${t.name} (${t.subject})</option>`).join('');
+                }
             }
             document.getElementById('teacher-leave-from').value = getTodayDateString();
             document.getElementById('teacher-leave-to').value = getTodayDateString();
