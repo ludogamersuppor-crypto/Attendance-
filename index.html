@@ -2150,6 +2150,9 @@
                 });
                 localStorage.setItem('smart_school_students', JSON.stringify(students));
                 localStorage.setItem('sps_student_approvals', JSON.stringify(studentApprovalRequests));
+                if (typeof window.schoolCloudSyncNow === 'function') {
+                    window.schoolCloudSyncNow().catch(() => {});
+                }
                 showUniquePopup('pending', 'रिक्वेस्ट दर्ज हुई!', `नया छात्र दर्ज हुआ! App No: ${appNum}। Headmaster Approval के बाद एक्टिव होगा।`);
             }
             
@@ -2235,6 +2238,9 @@
             });
             localStorage.setItem('smart_school_students', JSON.stringify(students));
             localStorage.setItem('sps_student_approvals', JSON.stringify(studentApprovalRequests));
+            if (typeof window.schoolCloudSyncNow === 'function') {
+                window.schoolCloudSyncNow().catch(() => {});
+            }
             renderStudents();
             updateDashboard();
             updatePendingBadges();
