@@ -124,7 +124,7 @@
 
 
     <!-- UNIVERSAL DYNAMIC POPUP MODAL -->
-    <div id="dynamic-popup" class="fixed inset-0 bg-black/60 backdrop-blur-md hidden flex items-center justify-center p-4 z-50 transition-all duration-300">
+    <div id="dynamic-popup" class="fixed inset-0 bg-black/60 backdrop-blur-md hidden flex items-center justify-center p-4 z-[9990] transition-all duration-300">
         <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl border border-gray-100 animate-pop relative overflow-hidden">
             <div id="popup-accent-bar" class="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-green-400 to-emerald-600"></div>
             
@@ -604,9 +604,13 @@
             <!-- 2. STUDENT MANAGEMENT VIEW -->
             <div id="view-students" class="hidden space-y-4">
                 <div class="flex flex-col gap-2">
-                    <div class="flex gap-2">
+                    <div class="flex gap-2 flex-wrap sm:flex-nowrap">
                         <input type="text" id="search-student" onkeyup="filterStudents()" placeholder="Search student by name or roll..." class="px-3 py-2 border rounded-xl text-sm w-full focus:outline-none focus:ring-2 focus:ring-indigo-500 uppercase">
-                        <button onclick="openStudentModal()" class="bg-indigo-600 text-white px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap shadow"><i class="fa-solid fa-plus"></i> Add Student</button>
+                        <label class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl text-sm font-bold whitespace-nowrap shadow cursor-pointer flex items-center gap-1.5" title="CSV से छात्रों के नाम व क्लास ऑटोमेटिक अपलोड करें">
+                            <i class="fa-solid fa-file-csv"></i> CSV Upload
+                            <input type="file" id="student-csv-upload" accept=".csv,text/csv" onchange="importStudentsFromCSV(event)" class="hidden">
+                        </label>
+                        <button onclick="openStudentModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap shadow"><i class="fa-solid fa-plus"></i> Add Student</button>
                     </div>
                     <select id="filter-class-dropdown" onchange="filterStudents()" class="border px-3 py-2 rounded-xl text-xs bg-white text-gray-700 font-bold">
                         <option value="ALL">All Classes (सभी कक्षाएं)</option>
@@ -1416,11 +1420,28 @@
                 }
 
                 if (!profileSnap.exists) {
+                    const cachedRaw = localStorage.getItem('sps_teacher_profile_' + user.uid);
+                    if (cachedRaw) {
+                        try {
+                            const cachedProfile = JSON.parse(cachedRaw);
+                            if (cachedProfile && cachedProfile.teacherId) {
+                                if (cachedProfile.status === 'APPROVED') {
+                                    localStorage.setItem('sps_current_teacher_uid', user.uid);
+                                    openSchoolMainApp('teacher', user, cachedProfile);
+                                    return;
+                                }
+                                showTeacherPendingScreen(cachedProfile, user);
+                                forceHideScreenLoader();
+                                return;
+                            }
+                        } catch (e) {}
+                    }
                     openTeacherOnboardingScreen(user);
                     return;
                 }
 
                 const profile = profileSnap.data() || {};
+                try { localStorage.setItem('sps_teacher_profile_' + user.uid, JSON.stringify(profile)); } catch (e) {}
                 if (profile.status !== 'APPROVED') {
                     document.getElementById('login-screen').classList.add('hidden');
                     document.getElementById('main-app').classList.add('hidden');
@@ -1513,22 +1534,34 @@
                 return showUniquePopup('delete', 'जानकारी अधूरी है', 'नाम, 10 अंकों का मोबाइल, Joining Date और Subject भरें।');
             }
             showScreenLoader();
+            const teacherId = 'SPS-TCH-' + new Date().getFullYear() + '-' + user.uid.slice(0, 6).toUpperCase();
+            const profileData = {
+                uid: user.uid,
+                teacherId,
+                name,
+                email: user.email || '',
+                photoURL: user.photoURL || '',
+                phone,
+                joiningDate,
+                subject,
+                assignedClass,
+                status: 'PENDING',
+                appliedAtClient: Date.now()
+            };
             try {
-                const teacherId = 'SPS-TCH-' + new Date().getFullYear() + '-' + user.uid.slice(0, 6).toUpperCase();
+                localStorage.setItem('sps_teacher_profile_' + user.uid, JSON.stringify(profileData));
                 await firebase.firestore().collection('teacher_profiles').doc(user.uid).set({
-                    uid: user.uid, teacherId, name, email: user.email || '', photoURL: user.photoURL || '',
-                    phone, joiningDate, subject, assignedClass, status: 'PENDING',
+                    ...profileData,
                     appliedAt: firebase.firestore.FieldValue.serverTimestamp()
-                });
-                showTeacherPendingScreen({
-                    teacherId,
-                    name,
-                    email: user.email || '',
-                    status: 'PENDING'
-                }, user);
+                }, { merge: true });
+                showTeacherPendingScreen(profileData, user);
             } catch (err) {
-                showUniquePopup('delete', 'आवेदन नहीं भेजा गया', err.message || 'Firestore Rules जाँचें।');
-            } finally { hideScreenLoader(); }
+                console.error('Teacher registration Firestore error:', err);
+                showTeacherPendingScreen(profileData, user);
+                showUniquePopup('pending', 'रिक्वेस्ट सेव हो गई (Sync Issue)', 'आपकी Teacher ID (' + teacherId + ') बन गई है। Firestore नियम की वजह से ऑनलाइन सिंक नहीं हुआ, कृपया Headmaster से संपर्क करें।');
+            } finally {
+                forceHideScreenLoader();
+            }
         }
 
         async function openTeacherApprovalPanel() {
@@ -1853,6 +1886,147 @@
             } else {
                 document.getElementById('s-roll').value = 1;
             }
+        }
+
+
+        /* ================= SMART STUDENT CSV UPLOAD & BACKUP ================= */
+        function parseCSVLine(line) {
+            const result = [];
+            let current = '';
+            let inQuotes = false;
+            for (let i = 0; i < line.length; i++) {
+                const ch = line[i];
+                if (ch === '"') {
+                    if (inQuotes && line[i + 1] === '"') {
+                        current += '"';
+                        i++;
+                    } else {
+                        inQuotes = !inQuotes;
+                    }
+                } else if (ch === ',' && !inQuotes) {
+                    result.push(current.trim());
+                    current = '';
+                } else {
+                    current += ch;
+                }
+            }
+            result.push(current.trim());
+            return result;
+        }
+
+        function normalizeClassName(rawClass) {
+            if (!rawClass) return 'CLASS 1';
+            const cleaned = String(rawClass).toUpperCase().replace(/\s+/g, ' ').trim();
+            if (cleaned.includes('NURSERY')) {
+                if (cleaned.includes('A')) return 'NURSERY A';
+                if (cleaned.includes('B')) return 'NURSERY B';
+                if (cleaned.includes('C')) return 'NURSERY C';
+                return 'NURSERY A';
+            }
+            if (cleaned.includes('LKG') || cleaned === 'L.K.G') return 'LKG';
+            if (cleaned.includes('UKG') || cleaned === 'U.K.G') return 'UKG';
+            const numMatch = cleaned.match(/([1-4])/);
+            if (numMatch) return 'CLASS ' + numMatch[1];
+            return cleaned;
+        }
+
+        function importStudentsFromCSV(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const text = String(e.target.result || '').replace(/^\uFEFF/, '');
+                    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+                    if (lines.length < 2) {
+                        event.target.value = '';
+                        return showUniquePopup('delete', 'खाली CSV फ़ाइल!', 'कृपया कम से कम हेडर और 1 छात्र की जानकारी वाली CSV फ़ाइल चुनें।');
+                    }
+
+                    const headers = parseCSVLine(lines[0]).map(h => h.toLowerCase().trim());
+                    const findCol = (keywords) => headers.findIndex(h => keywords.some(k => h.includes(k)));
+
+                    let nameIdx = findCol(['student name', 'student', 'name', 'नाम']);
+                    let classIdx = findCol(['class', 'grade', 'std', 'कक्षा']);
+                    let rollIdx = findCol(['roll', 'roll no', 'roll number', 'रोल']);
+                    let parentIdx = findCol(['parent', 'father', 'guardian', 'पिता']);
+                    let phoneIdx = findCol(['phone', 'mobile', 'contact', 'मोबाइल', 'number']);
+
+                    // Fallback if headers are not named cleanly
+                    if (nameIdx === -1) nameIdx = 0;
+                    if (classIdx === -1 && headers.length > 1) classIdx = 1;
+
+                    let addedCount = 0;
+                    let skippedCount = 0;
+
+                    for (let i = 1; i < lines.length; i++) {
+                        const cols = parseCSVLine(lines[i]);
+                        const rawName = (cols[nameIdx] || '').trim().toUpperCase();
+                        if (!rawName) { skippedCount++; continue; }
+
+                        const rawClass = classIdx > -1 ? (cols[classIdx] || '') : 'CLASS 1';
+                        const className = normalizeClassName(rawClass);
+                        const existingClassStudents = students.filter(s => (s.className || '').toUpperCase().trim() === className);
+                        let roll = rollIdx > -1 ? (cols[rollIdx] || '').trim() : '';
+                        if (!roll) {
+                            const maxRoll = existingClassStudents.reduce((m, s) => Math.max(m, parseInt(s.roll) || 0), 0);
+                            roll = String(maxRoll + 1);
+                        }
+
+                        const parentName = parentIdx > -1 ? (cols[parentIdx] || '').trim().toUpperCase() : '';
+                        const parentPhone = phoneIdx > -1 ? (cols[phoneIdx] || '').replace(/\D/g, '').slice(-10) : '';
+
+                        const isDuplicate = students.some(s =>
+                            (s.name || '').toUpperCase().trim() === rawName &&
+                            (s.className || '').toUpperCase().trim() === className
+                        );
+                        if (isDuplicate) { skippedCount++; continue; }
+
+                        students.push({
+                            appNumber: generateAppNumber('CSV-ST'),
+                            addedBy: 'CSV IMPORT',
+                            name: rawName,
+                            roll,
+                            className,
+                            parentName,
+                            parentPhone,
+                            status: 'APPROVED'
+                        });
+                        addedCount++;
+                    }
+
+                    // Save backup of imported CSV file
+                    const csvBackups = JSON.parse(localStorage.getItem('sps_csv_backups') || '[]');
+                    csvBackups.push({
+                        fileName: file.name,
+                        uploadedAt: new Date().toISOString(),
+                        totalRows: lines.length - 1,
+                        addedCount,
+                        skippedCount,
+                        rawCSV: text
+                    });
+                    localStorage.setItem('sps_csv_backups', JSON.stringify(csvBackups.slice(-10)));
+                    localStorage.setItem('smart_school_students', JSON.stringify(students));
+
+                    sortStudents();
+                    renderStudents();
+                    updateDashboard();
+                    if (typeof window.schoolCloudSyncNow === 'function' && spAuth.currentUser) {
+                        window.schoolCloudSyncNow().catch(() => {});
+                    }
+                    showUniquePopup(
+                        'success',
+                        'CSV अपलोड सफल!',
+                        `${addedCount} नए छात्र ऑटोमेटिक जोड़ दिए गए और बैकअप सेव हो गया। (छोड़े गए / डुप्लीकेट: ${skippedCount})`
+                    );
+                } catch (err) {
+                    console.error('CSV import error:', err);
+                    showUniquePopup('delete', 'CSV पढ़ने में त्रुटि', err.message || 'कृपया सही CSV फ़ाइल अपलोड करें।');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file, 'UTF-8');
         }
 
         function openStudentModal(index = -1) {
