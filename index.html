@@ -2364,6 +2364,7 @@
             const status = document.getElementById('school-status-select').value;
             schoolStatusRecords[dateStr] = status;
             localStorage.setItem('sps_school_status', JSON.stringify(schoolStatusRecords));
+            if (typeof window.schoolCloudSyncNow === 'function') { window.schoolCloudSyncNow().catch(() => {}); }
             updateSchoolStatusUI();
             showUniquePopup('approval', 'स्कूल स्टेटस अपडेट!', `आज का स्कूल स्टेटस: ${status === 'OPEN' ? 'OPEN (खुला है)' : 'CLOSED (छुट्टी है)'}`);
         }
@@ -2585,6 +2586,7 @@
             rec.teacherName = teachers[index].name || '';
             teacherAttendanceRecords[today][index] = rec;
             localStorage.setItem('smart_school_teacher_attendance', JSON.stringify(teacherAttendanceRecords));
+            if (typeof window.schoolCloudSyncNow === 'function') { window.schoolCloudSyncNow().catch(() => {}); }
             loadAttendanceList();
             updateDashboard();
             showUniquePopup('success', action === 'arrival' ? 'Arrival Recorded' : 'Departure Recorded', action === 'arrival' ? 'शिक्षक का Arrival time दर्ज हो गया।' : 'शिक्षक का Departure time और कुल समय दर्ज हो गया।');
@@ -2621,6 +2623,7 @@
                 }
 
                 localStorage.setItem('smart_school_attendance', JSON.stringify(attendanceRecords));
+                if (typeof window.schoolCloudSyncNow === 'function') { window.schoolCloudSyncNow().catch(() => {}); }
             } else {
                 let dayAtt = {};
                 let allMarked = true;
@@ -2727,6 +2730,7 @@
             });
 
             localStorage.setItem('sps_student_complaints', JSON.stringify(studentComplaints));
+            if (typeof window.schoolCloudSyncNow === 'function') { window.schoolCloudSyncNow().catch(() => {}); }
             closeTeacherComplaintModal();
             document.getElementById('complaint-notes').value = '';
             updatePendingBadges();
@@ -2782,6 +2786,7 @@
             });
 
             localStorage.setItem('sps_teacher_leaves', JSON.stringify(teacherLeaveRequests));
+            if (typeof window.schoolCloudSyncNow === 'function') { window.schoolCloudSyncNow().catch(() => {}); }
             closeTeacherLeaveModal();
             document.getElementById('teacher-leave-reason').value = '';
             updatePendingBadges();
@@ -2906,6 +2911,7 @@
 
             studentLeaveRequests.push(leaveObj);
             localStorage.setItem('sps_student_leaves', JSON.stringify(studentLeaveRequests));
+            if (typeof window.schoolCloudSyncNow === 'function') { window.schoolCloudSyncNow().catch(() => {}); }
             closeStudentLeaveModal();
             document.getElementById('leave-reason').value = '';
             updatePendingBadges();
@@ -3023,6 +3029,7 @@
             });
 
             localStorage.setItem('sps_pending_requests', JSON.stringify(pendingRequests));
+            if (typeof window.schoolCloudSyncNow === 'function') { window.schoolCloudSyncNow().catch(() => {}); }
             document.getElementById('req-reason').value = '';
             closeReqModal();
             updatePendingBadges();
@@ -3809,26 +3816,31 @@
   'use strict';
   const DOC_REF = firebase.firestore().doc('schools/smart-public-school-andharkotha/shared/appData');
 
+  function applySharedDocDataSP(d) {
+    if (!d) return;
+    if (d.smart_school_students) students = JSON.parse(d.smart_school_students) || [];
+    if (d.smart_school_teachers) teachers = JSON.parse(d.smart_school_teachers) || [];
+    if (d.smart_school_attendance) attendanceRecords = JSON.parse(d.smart_school_attendance) || {};
+    if (d.smart_school_teacher_attendance) teacherAttendanceRecords = JSON.parse(d.smart_school_teacher_attendance) || {};
+    if (d.sps_school_status) schoolStatusRecords = JSON.parse(d.sps_school_status) || {};
+    if (d.sps_event_gallery) eventGallery = JSON.parse(d.sps_event_gallery) || eventGallery;
+    if (d.sps_student_leaves) studentLeaveRequests = JSON.parse(d.sps_student_leaves) || [];
+    if (d.sps_teacher_leaves) teacherLeaveRequests = JSON.parse(d.sps_teacher_leaves) || [];
+    if (d.sps_student_approvals) studentApprovalRequests = JSON.parse(d.sps_student_approvals) || [];
+    if (d.sps_student_complaints) studentComplaints = JSON.parse(d.sps_student_complaints) || [];
+    if (d.sps_school_circulars) schoolCirculars = JSON.parse(d.sps_school_circulars) || [];
+    if (d.sps_extended_time_limits) extendedTimeLimits = JSON.parse(d.sps_extended_time_limits) || {};
+    if (d.sps_edit_limits) editLimits = JSON.parse(d.sps_edit_limits) || {};
+    if (d.sps_admission_applications) mergedAdmissions = JSON.parse(d.sps_admission_applications) || [];
+  }
+
   async function pullDirectFromFirestoreSP() {
     if (!spAuth.currentUser) return;
     showScreenLoader();
     try {
       const snap = await DOC_REF.get();
       const d = (snap.exists && snap.data()?.data) ? snap.data().data : {};
-      if (d.smart_school_students) students = JSON.parse(d.smart_school_students) || [];
-      if (d.smart_school_teachers) teachers = JSON.parse(d.smart_school_teachers) || [];
-      if (d.smart_school_attendance) attendanceRecords = JSON.parse(d.smart_school_attendance) || {};
-      if (d.smart_school_teacher_attendance) teacherAttendanceRecords = JSON.parse(d.smart_school_teacher_attendance) || {};
-      if (d.sps_school_status) schoolStatusRecords = JSON.parse(d.sps_school_status) || {};
-      if (d.sps_event_gallery) eventGallery = JSON.parse(d.sps_event_gallery) || eventGallery;
-      if (d.sps_student_leaves) studentLeaveRequests = JSON.parse(d.sps_student_leaves) || [];
-      if (d.sps_teacher_leaves) teacherLeaveRequests = JSON.parse(d.sps_teacher_leaves) || [];
-      if (d.sps_student_approvals) studentApprovalRequests = JSON.parse(d.sps_student_approvals) || [];
-      if (d.sps_student_complaints) studentComplaints = JSON.parse(d.sps_student_complaints) || [];
-      if (d.sps_school_circulars) schoolCirculars = JSON.parse(d.sps_school_circulars) || [];
-      if (d.sps_extended_time_limits) extendedTimeLimits = JSON.parse(d.sps_extended_time_limits) || {};
-      if (d.sps_edit_limits) editLimits = JSON.parse(d.sps_edit_limits) || {};
-      if (d.sps_admission_applications) mergedAdmissions = JSON.parse(d.sps_admission_applications) || [];
+      applySharedDocDataSP(d);
 
       if (typeof checkActiveCircularBanner === 'function') checkActiveCircularBanner();
       if (typeof renderPublicGallery === 'function') renderPublicGallery();
@@ -3877,6 +3889,17 @@
   spAuth.onAuthStateChanged((user) => {
     if (user) {
       pullDirectFromFirestoreSP();
+      DOC_REF.onSnapshot((snap) => {
+        if (!snap.exists || !snap.data()?.data) return;
+        applySharedDocDataSP(snap.data().data);
+        if (typeof checkActiveCircularBanner === 'function') checkActiveCircularBanner();
+        if (typeof updateDashboard === 'function') updateDashboard();
+        if (typeof updatePendingBadges === 'function') updatePendingBadges();
+        if (typeof renderStudents === 'function') renderStudents();
+        if (typeof renderTeachers === 'function') renderTeachers();
+        if (typeof renderTeacherLeaveStatuses === 'function') renderTeacherLeaveStatuses();
+        if (typeof loadAttendanceList === 'function') loadAttendanceList();
+      }, () => {});
     }
   });
 })();
