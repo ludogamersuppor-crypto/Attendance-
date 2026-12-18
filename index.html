@@ -458,7 +458,7 @@
                         <span>Sign in with Google</span>
                     </button>
                     <button onclick="openAdmissionPortal()" class="adm-login-link">🎓 New Admission / Admission Status</button>
-                    <button onclick="openTeacherAdmissionPanel()" class="adm-login-link" style="background:#7c3aed;color:white;border-color:#7c3aed;">👨‍🏫 Teacher Admission Approval</button>
+                    
                 </div>
             </div>
 
@@ -1017,14 +1017,22 @@
             return `${prefix}-${rand}`;
         }
 
-        let editLimits = JSON.parse(localStorage.getItem('sps_edit_limits')) || {};
-        let pendingRequests = JSON.parse(localStorage.getItem('sps_pending_requests')) || [];
-        let studentLeaveRequests = JSON.parse(localStorage.getItem('sps_student_leaves')) || [];
-        let teacherLeaveRequests = JSON.parse(localStorage.getItem('sps_teacher_leaves')) || [];
-        let studentApprovalRequests = JSON.parse(localStorage.getItem('sps_student_approvals')) || [];
-        let studentComplaints = JSON.parse(localStorage.getItem('sps_student_complaints')) || [];
-        let schoolCirculars = JSON.parse(localStorage.getItem('sps_school_circulars')) || [];
-        let absentCallRecords = JSON.parse(localStorage.getItem('sps_absent_call_records')) || {};
+        window.editLimits = JSON.parse(localStorage.getItem('sps_edit_limits')) || {};
+        window.pendingRequests = JSON.parse(localStorage.getItem('sps_pending_requests')) || [];
+        window.studentLeaveRequests = JSON.parse(localStorage.getItem('sps_student_leaves')) || [];
+        window.teacherLeaveRequests = JSON.parse(localStorage.getItem('sps_teacher_leaves')) || [];
+        window.studentApprovalRequests = JSON.parse(localStorage.getItem('sps_student_approvals')) || [];
+        window.studentComplaints = JSON.parse(localStorage.getItem('sps_student_complaints')) || [];
+        window.schoolCirculars = JSON.parse(localStorage.getItem('sps_school_circulars')) || [];
+        window.absentCallRecords = JSON.parse(localStorage.getItem('sps_absent_call_records')) || {};
+        let editLimits = window.editLimits;
+        let pendingRequests = window.pendingRequests;
+        let studentLeaveRequests = window.studentLeaveRequests;
+        let teacherLeaveRequests = window.teacherLeaveRequests;
+        let studentApprovalRequests = window.studentApprovalRequests;
+        let studentComplaints = window.studentComplaints;
+        let schoolCirculars = window.schoolCirculars;
+        let absentCallRecords = window.absentCallRecords;
         let classes = ['NURSERY A', 'NURSERY B', 'NURSERY C', 'LKG', 'UKG', 'CLASS 1', 'CLASS 2', 'CLASS 3', 'CLASS 4'];
 
         function getCleanupMs() {
@@ -1851,11 +1859,16 @@
             }
         }
 
-        let students = JSON.parse(localStorage.getItem('smart_school_students')) || [];
-        let teachers = JSON.parse(localStorage.getItem('smart_school_teachers')) || [];
-        let attendanceRecords = JSON.parse(localStorage.getItem('smart_school_attendance')) || {};
-        let teacherAttendanceRecords = JSON.parse(localStorage.getItem('smart_school_teacher_attendance')) || {};
-        let schoolStatusRecords = JSON.parse(localStorage.getItem('sps_school_status')) || {};
+        window.students = JSON.parse(localStorage.getItem('smart_school_students')) || [];
+        window.teachers = JSON.parse(localStorage.getItem('smart_school_teachers')) || [];
+        window.attendanceRecords = JSON.parse(localStorage.getItem('smart_school_attendance')) || {};
+        window.teacherAttendanceRecords = JSON.parse(localStorage.getItem('smart_school_teacher_attendance')) || {};
+        window.schoolStatusRecords = JSON.parse(localStorage.getItem('sps_school_status')) || {};
+        let students = window.students;
+        let teachers = window.teachers;
+        let attendanceRecords = window.attendanceRecords;
+        let teacherAttendanceRecords = window.teacherAttendanceRecords;
+        let schoolStatusRecords = window.schoolStatusRecords;
 
         function sortStudents() {
             students.sort((a, b) => parseInt(a.roll || 0) - parseInt(b.roll || 0));
@@ -3818,20 +3831,20 @@
 
   function applySharedDocDataSP(d) {
     if (!d) return;
-    if (d.smart_school_students) students = JSON.parse(d.smart_school_students) || [];
-    if (d.smart_school_teachers) teachers = JSON.parse(d.smart_school_teachers) || [];
-    if (d.smart_school_attendance) attendanceRecords = JSON.parse(d.smart_school_attendance) || {};
-    if (d.smart_school_teacher_attendance) teacherAttendanceRecords = JSON.parse(d.smart_school_teacher_attendance) || {};
-    if (d.sps_school_status) schoolStatusRecords = JSON.parse(d.sps_school_status) || {};
-    if (d.sps_event_gallery) eventGallery = JSON.parse(d.sps_event_gallery) || eventGallery;
-    if (d.sps_student_leaves) studentLeaveRequests = JSON.parse(d.sps_student_leaves) || [];
-    if (d.sps_teacher_leaves) teacherLeaveRequests = JSON.parse(d.sps_teacher_leaves) || [];
-    if (d.sps_student_approvals) studentApprovalRequests = JSON.parse(d.sps_student_approvals) || [];
-    if (d.sps_student_complaints) studentComplaints = JSON.parse(d.sps_student_complaints) || [];
-    if (d.sps_school_circulars) schoolCirculars = JSON.parse(d.sps_school_circulars) || [];
-    if (d.sps_extended_time_limits) extendedTimeLimits = JSON.parse(d.sps_extended_time_limits) || {};
-    if (d.sps_edit_limits) editLimits = JSON.parse(d.sps_edit_limits) || {};
-    if (d.sps_admission_applications) mergedAdmissions = JSON.parse(d.sps_admission_applications) || [];
+    if (d.smart_school_students) { window.students = JSON.parse(d.smart_school_students) || []; students = window.students; }
+    if (d.smart_school_teachers) { window.teachers = JSON.parse(d.smart_school_teachers) || []; teachers = window.teachers; }
+    if (d.smart_school_attendance) { window.attendanceRecords = JSON.parse(d.smart_school_attendance) || {}; attendanceRecords = window.attendanceRecords; }
+    if (d.smart_school_teacher_attendance) { window.teacherAttendanceRecords = JSON.parse(d.smart_school_teacher_attendance) || {}; teacherAttendanceRecords = window.teacherAttendanceRecords; }
+    if (d.sps_school_status) { window.schoolStatusRecords = JSON.parse(d.sps_school_status) || {}; schoolStatusRecords = window.schoolStatusRecords; }
+    if (d.sps_event_gallery) { window.eventGallery = JSON.parse(d.sps_event_gallery) || eventGallery; eventGallery = window.eventGallery; }
+    if (d.sps_student_leaves) { window.studentLeaveRequests = JSON.parse(d.sps_student_leaves) || []; studentLeaveRequests = window.studentLeaveRequests; }
+    if (d.sps_teacher_leaves) { window.teacherLeaveRequests = JSON.parse(d.sps_teacher_leaves) || []; teacherLeaveRequests = window.teacherLeaveRequests; }
+    if (d.sps_student_approvals) { window.studentApprovalRequests = JSON.parse(d.sps_student_approvals) || []; studentApprovalRequests = window.studentApprovalRequests; }
+    if (d.sps_student_complaints) { window.studentComplaints = JSON.parse(d.sps_student_complaints) || []; studentComplaints = window.studentComplaints; }
+    if (d.sps_school_circulars) { window.schoolCirculars = JSON.parse(d.sps_school_circulars) || []; schoolCirculars = window.schoolCirculars; }
+    if (d.sps_extended_time_limits) { window.extendedTimeLimits = JSON.parse(d.sps_extended_time_limits) || {}; extendedTimeLimits = window.extendedTimeLimits; }
+    if (d.sps_edit_limits) { window.editLimits = JSON.parse(d.sps_edit_limits) || {}; editLimits = window.editLimits; }
+    if (d.sps_admission_applications) { window.mergedAdmissions = JSON.parse(d.sps_admission_applications) || []; mergedAdmissions = window.mergedAdmissions; }
   }
 
   async function pullDirectFromFirestoreSP() {
@@ -3859,20 +3872,20 @@
     showScreenLoader();
     try {
       const payload = {
-        smart_school_students: JSON.stringify(students),
-        smart_school_teachers: JSON.stringify(teachers),
-        smart_school_attendance: JSON.stringify(attendanceRecords),
-        smart_school_teacher_attendance: JSON.stringify(teacherAttendanceRecords),
-        sps_school_status: JSON.stringify(schoolStatusRecords),
-        sps_event_gallery: JSON.stringify(eventGallery),
-        sps_student_leaves: JSON.stringify(studentLeaveRequests),
-        sps_teacher_leaves: JSON.stringify(teacherLeaveRequests),
-        sps_student_approvals: JSON.stringify(studentApprovalRequests),
-        sps_student_complaints: JSON.stringify(studentComplaints),
-        sps_school_circulars: JSON.stringify(schoolCirculars),
-        sps_extended_time_limits: JSON.stringify(extendedTimeLimits),
-        sps_edit_limits: JSON.stringify(editLimits),
-        sps_admission_applications: JSON.stringify(mergedAdmissions)
+        smart_school_students: JSON.stringify(window.students || students || []),
+        smart_school_teachers: JSON.stringify(window.teachers || teachers || []),
+        smart_school_attendance: JSON.stringify(window.attendanceRecords || attendanceRecords || {}),
+        smart_school_teacher_attendance: JSON.stringify(window.teacherAttendanceRecords || teacherAttendanceRecords || {}),
+        sps_school_status: JSON.stringify(window.schoolStatusRecords || schoolStatusRecords || {}),
+        sps_event_gallery: JSON.stringify(window.eventGallery || eventGallery || []),
+        sps_student_leaves: JSON.stringify(window.studentLeaveRequests || studentLeaveRequests || []),
+        sps_teacher_leaves: JSON.stringify(window.teacherLeaveRequests || teacherLeaveRequests || []),
+        sps_student_approvals: JSON.stringify(window.studentApprovalRequests || studentApprovalRequests || []),
+        sps_student_complaints: JSON.stringify(window.studentComplaints || studentComplaints || []),
+        sps_school_circulars: JSON.stringify(window.schoolCirculars || schoolCirculars || []),
+        sps_extended_time_limits: JSON.stringify(window.extendedTimeLimits || extendedTimeLimits || {}),
+        sps_edit_limits: JSON.stringify(window.editLimits || editLimits || {}),
+        sps_admission_applications: JSON.stringify(window.mergedAdmissions || mergedAdmissions || [])
       };
       await DOC_REF.set({
         schoolName: 'Smart Public School Andharkotha',
