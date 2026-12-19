@@ -352,13 +352,14 @@
         <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl max-h-[88vh] flex flex-col animate-pop">
             <div class="flex justify-between items-center border-b pb-3">
                 <h3 class="text-base font-extrabold text-gray-800 flex items-center gap-2">
-                    <i class="fa-solid fa-magnifying-glass text-indigo-600 text-xl"></i> एप्लिकेशन स्टेटस ट्रैकर (Track Requests)
+                    <i class="fa-solid fa-magnifying-glass text-indigo-600 text-xl"></i> Universal Application Tracker
                 </h3>
                 <button onclick="closeLeaveStatusModal()" class="text-gray-400 hover:text-red-600"><i class="fa-solid fa-circle-xmark text-xl"></i></button>
             </div>
             
             <div class="flex gap-2">
-                <input type="text" id="search-app-num" onkeyup="renderTeacherLeaveStatuses()" placeholder="Search App No. (e.g. APP-LV-8401) or Name..." class="w-full border-2 border-gray-100 p-2.5 rounded-xl text-xs font-bold outline-none focus:border-indigo-500 uppercase">
+                <input type="text" id="search-app-num" onkeyup="if(event.key==='Enter')renderTeacherLeaveStatuses()" placeholder="Application No. डालें (APP-ST / APP-LV / APP-TCH)" class="w-full border-2 border-gray-100 p-2.5 rounded-xl text-xs font-bold outline-none focus:border-indigo-500 uppercase">
+                <button onclick="renderTeacherLeaveStatuses()" class="bg-indigo-700 text-white px-4 rounded-xl text-xs font-black"><i class="fa-solid fa-magnifying-glass"></i></button>
             </div>
 
             <div id="teacher-leave-status-list" class="flex-1 overflow-y-auto space-y-3 text-xs pr-1"></div>
@@ -385,7 +386,7 @@
                 <div class="adm-home">
                     <h2>🎓 New Admissions Open!</h2>
                     <p>Nursery से Class 3 तक के लिए online admission form भरें।</p>
-                    <button class="adm-btn adm-btn-blue" style="width:100%;max-width:320px;font-size:15px;padding:12px;" onclick="openMergedAdmissionForm()">Admission Now</button>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="adm-btn adm-btn-blue" style="font-size:15px;padding:12px 22px" onclick="openMergedAdmissionForm()">Admission Now</button><button class="adm-btn adm-btn-gray" style="font-size:13px;padding:12px 18px" onclick="openLeaveStatusModal()"><i class="fa-solid fa-magnifying-glass"></i> Track Any Application</button></div>
                 </div>
                 <div class="adm-track">
                     <h3 style="color:#1e3a8a;font-size:16px;margin:0 0 4px;">🔍 Check Admission Status</h3>
@@ -519,6 +520,7 @@
           </p>
         </div>
         <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-left text-xs space-y-1">
+          <p><b>Application No:</b> <span id="pending-teacher-app-no" class="text-indigo-700 font-bold">-</span></p>
           <p><b>Teacher ID:</b> <span id="pending-teacher-id" class="text-indigo-700 font-bold">-</span></p>
           <p><b>नाम:</b> <span id="pending-teacher-name" class="text-gray-800 font-semibold">-</span></p>
           <p><b>Email:</b> <span id="pending-teacher-email" class="text-gray-600 break-all">-</span></p>
@@ -757,7 +759,7 @@
                         <button onclick="openTeacherComplaintModal()" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3 py-2 rounded-xl shadow flex items-center gap-1.5">
                             <i class="fa-solid fa-triangle-exclamation"></i> छात्र शिकायत दर्ज करें (Complaint)
                         </button>
-                        <button onclick="openLeaveStatusModal()" class="bg-gray-800 hover:bg-black text-white text-xs font-bold px-3 py-2 rounded-xl shadow flex items-center gap-1.5">
+                        <button onclick="openLeaveStatusModal()" class="bg-slate-900 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-2 rounded-xl shadow flex items-center gap-1.5">
                             <i class="fa-solid fa-magnifying-glass text-yellow-400"></i> सर्च अर्जी / स्टेटस ट्रैक
                         </button>
                         <button onclick="openTeacherLeaveModal()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3 py-2 rounded-xl shadow flex items-center gap-1.5">
@@ -1289,6 +1291,7 @@
             const statusEl = document.getElementById('pending-teacher-status');
 
             document.getElementById('pending-teacher-id').textContent = profile.teacherId || '-';
+            const appEl=document.getElementById('pending-teacher-app-no'); if(appEl) appEl.textContent=profile.applicationNumber||'-';
             document.getElementById('pending-teacher-name').textContent = profile.name || user.displayName || '-';
             document.getElementById('pending-teacher-email').textContent = profile.email || user.email || '-';
 
@@ -1572,7 +1575,9 @@
             const email = (user && user.email) ? user.email : fallbackEmail;
             const photoURL = (user && user.photoURL) ? user.photoURL : '';
             const teacherId = 'SPS-TCH-' + new Date().getFullYear() + '-' + uid.slice(0, 6).toUpperCase();
+            const applicationNumber = 'APP-TCH-' + String(Date.now()).slice(-7);
             const profileData = {
+                applicationNumber,
                 uid,
                 teacherId,
                 name,
@@ -1591,16 +1596,14 @@
                     localStorage.setItem('sps_teacher_profile_email_' + email.toLowerCase(), JSON.stringify(profileData));
                 }
                 if (user && user.uid && spAuth.currentUser) {
-                    await firebase.firestore().collection('teacher_profiles').doc(user.uid).set({
-                        ...profileData,
-                        appliedAt: firebase.firestore.FieldValue.serverTimestamp()
-                    }, { merge: true });
+                    await firebase.firestore().collection('teacher_profiles').doc(user.uid).set({ ...profileData, appliedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+                    await firebase.firestore().collection('publicApplicationTracking').doc(applicationNumber).set({appNumber:applicationNumber,applicationType:'Teacher Joining',category:'Teacher Joining',status:'PENDING',createdAt:firebase.firestore.FieldValue.serverTimestamp()});
                 }
                 showTeacherPendingScreen(profileData, user || { uid, email, displayName: name, photoURL });
             } catch (err) {
                 console.error('Teacher registration Firestore error:', err);
                 showTeacherPendingScreen(profileData, user || { uid, email, displayName: name, photoURL });
-                showUniquePopup('pending', 'रिक्वेस्ट सेव हो गई', 'आपकी Teacher ID (' + teacherId + ') बन गई है और आवेदन आगे भेज दिया गया है।');
+                showUniquePopup('pending', 'रिक्वेस्ट सेव हो गई', 'Application No: ' + applicationNumber + ' | Teacher ID: ' + teacherId + ' — Status Tracker में जाँचें।');
             } finally {
                 forceHideScreenLoader();
             }
@@ -1828,14 +1831,12 @@
                 if (rec?.status === 'Absent') classesMap[cls].absent.push(`${s.roll}. ${s.name}`);
             });
             const markedAbsent = Object.values(classesMap).reduce((n, c) => n + c.absent.length, 0);
-            let msg = `🏫 *SMART PUBLIC SCHOOL ANDHARKOTHA*\n📅 Date: ${today}\n*Class-wise Absentees Report*\n`;
+            let msg = `*ABSENT STUDENTS — ${today}*\n`;
             Object.keys(classesMap).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).forEach(cls => {
-                const c = classesMap[cls];
-                msg += `\n*${cls}* — Absent: ${c.absent.length} / ${c.total}\n`;
-                msg += c.absent.length ? c.absent.map(x => `• ${x}`).join('\n') : '• No absent students marked';
-                msg += '\n';
+                const names=classesMap[cls].absent;
+                if(names.length) msg += `\n*${cls}*\n` + names.map(x => `• ${x}`).join('\n') + '\n';
             });
-            msg += `\n*Total Absent: ${markedAbsent}*\n_Only attendance marked Absent is included._`;
+            if(!markedAbsent) msg += 'आज कोई छात्र अनुपस्थित नहीं है।';
             const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
             window.open(url, '_blank', 'noopener');
         }
@@ -2200,9 +2201,8 @@
                 });
                 localStorage.setItem('smart_school_students', JSON.stringify(students));
                 localStorage.setItem('sps_student_approvals', JSON.stringify(studentApprovalRequests));
-                if (typeof window.schoolCloudSyncNow === 'function') {
-                    window.schoolCloudSyncNow().catch(() => {});
-                }
+                if (typeof window.schoolCloudSyncNow === 'function') { window.schoolCloudSyncNow().catch(() => {}); }
+                if (window.firebase && firebase.firestore && spAuth.currentUser) firebase.firestore().collection('publicApplicationTracking').doc(appNum).set({appNumber:appNum,applicationType:'Student Joining',category:'Student Joining',status:'PENDING_HM',createdAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true}).catch(e=>console.warn('Tracking mirror:',e));
                 showUniquePopup('pending', 'रिक्वेस्ट दर्ज हुई!', `नया छात्र दर्ज हुआ! App No: ${appNum}। Headmaster Approval के बाद एक्टिव होगा।`);
             }
             
@@ -2807,6 +2807,7 @@
             try {
                 const leaveRef = firebase.firestore().collection('schools').doc('smart-public-school-andharkotha').collection('teacherLeaveApplications').doc(record.id);
                 await leaveRef.set({ ...record, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+                await firebase.firestore().collection('publicApplicationTracking').doc(appNum).set({appNumber:appNum,applicationType:'Teacher Leave',category:'Teacher Leave',status:'PENDING',createdAt:firebase.firestore.FieldValue.serverTimestamp()});
                 localStorage.setItem('sps_teacher_leaves', JSON.stringify(teacherLeaveRequests));
                 closeTeacherLeaveModal(); document.getElementById('teacher-leave-reason').value = ''; updatePendingBadges();
                 showUniquePopup('success', 'अर्जी Firebase में जमा हुई', `Application No: ${appNum}. Headmaster Panel में भेज दी गई है।`);
@@ -2838,61 +2839,71 @@
             document.getElementById('leave-status-modal').classList.add('hidden');
         }
 
-        function renderTeacherLeaveStatuses() {
+        async function renderTeacherLeaveStatuses() {
             const container = document.getElementById('teacher-leave-status-list');
-            const q = document.getElementById('search-app-num').value.toLowerCase().trim();
-
-            let allApps = [];
-
-            studentLeaveRequests.forEach(l => allApps.push({...l, category: 'Student Leave'}));
-            teacherLeaveRequests.forEach(t => allApps.push({...t, category: 'Teacher Leave', className: 'Staff'}));
-            studentComplaints.forEach(c => allApps.push({...c, category: 'Student Complaint', name: `${c.name} (${c.reason})`}));
-
-            if(allApps.length === 0) {
-                container.innerHTML = `<div class="text-center py-8 text-gray-500 font-bold">कोई अर्जी नहीं भेजी गई है।</div>`;
-                return;
+            const q = (document.getElementById('search-app-num').value || '').trim().toUpperCase();
+            if (!q) { container.innerHTML = '<div class="text-center py-8 text-slate-500 font-bold">अपना Application Number डालें।</div>'; return; }
+            container.innerHTML = '<div class="text-center py-8 text-indigo-600 font-bold"><i class="fa-solid fa-spinner fa-spin"></i> Status खोजा जा रहा है…</div>';
+            let found = null;
+            const localPools = [
+              ...(studentLeaveRequests||[]).map(x=>({...x,category:'Student Leave'})),
+              ...(teacherLeaveRequests||[]).map(x=>({...x,category:'Teacher Leave'})),
+              ...(studentApprovalRequests||[]).map(x=>({...x,category:'Student Joining',name:x.student?.name||x.name,status:x.status})),
+              ...(studentComplaints||[]).map(x=>({...x,category:'Student Complaint'}))
+            ];
+            found = localPools.find(x => String(x.appNumber||'').toUpperCase() === q) || null;
+            if (!found && typeof mergedAdmissions !== 'undefined') {
+              const adm=mergedAdmissions.find(x=>String(x.formNo||'').toUpperCase()===q||String(x.regNo||'').toUpperCase()===q);
+              if(adm) found={appNumber:adm.formNo||adm.regNo,category:'Admission Application',name:adm.studentName,className:adm.applyClass,status:adm.status==='COMPLETED'?'APPROVED':adm.status==='REJECTED'?'REJECTED':(adm.teacherStatus==='APPROVED'?'PENDING_HM':'PENDING'),remark:adm.teacherRemark||adm.headmasterRemark||''};
             }
-
-            let filtered = allApps.filter(a => {
-                const appMatch = (a.appNumber || '').toLowerCase().includes(q);
-                const nameMatch = (a.name || '').toLowerCase().includes(q);
-                return appMatch || nameMatch;
-            });
-
-            container.innerHTML = filtered.slice().reverse().map(leave => {
-                let statusBadge = '';
-                if(leave.status === 'APPROVED') {
-                    statusBadge = '<span class="bg-green-100 text-green-700 px-2.5 py-1 rounded-full font-bold">Approved</span>';
-                } else if(leave.status === 'REJECTED') {
-                    statusBadge = '<span class="bg-red-100 text-red-700 px-2.5 py-1 rounded-full font-bold">Rejected</span>';
-                } else if(leave.status === 'COMPLETED') {
-                    statusBadge = '<span class="bg-blue-100 text-blue-700 px-2.5 py-1 rounded-full font-bold">Completed (सुलझाया गया)</span>';
-                } else {
-                    statusBadge = '<span class="bg-amber-100 text-amber-700 px-2.5 py-1 rounded-full font-bold">Pending</span>';
+            try {
+              if (window.firebase && firebase.firestore) {
+                const db = firebase.firestore();
+                const trackingSnap = await db.collection('publicApplicationTracking').doc(q).get();
+                if (trackingSnap.exists) found = {...trackingSnap.data(), appNumber:q};
+                if (!found) {
+                  const schoolSnap = await db.doc('schools/smart-public-school-andharkotha/shared/appData').get();
+                  if (schoolSnap.exists) {
+                    const root=schoolSnap.data()||{}, d=root.data||root;
+                    let arr=[]; try { arr=JSON.parse(d.sps_student_approvals||'[]'); } catch(e) {}
+                    const req=arr.find(x=>String(x.appNumber||'').toUpperCase()===q);
+                    if(req) found={appNumber:q,category:'Student Joining',status:req.status,name:req.student?.name||'',className:req.student?.className||'',roll:req.student?.roll||'',remark:req.remark||''};
+                  }
                 }
-
-                let pdfBtn = '';
-                if(leave.category === 'Student Leave') {
-                    const originalIdx = studentLeaveRequests.findIndex(l => l.appNumber === leave.appNumber);
-                    pdfBtn = `<button onclick="previewStudentLeavePDF(${originalIdx})" class="mt-1 bg-indigo-600 text-white px-3 py-1.5 rounded-xl font-bold text-xs shadow block w-full"><i class="fa-solid fa-file-pdf"></i> PDF अर्जी व सिग्नेचर देखें</button>`;
+                if (!found) {
+                  for (const col of ['leaveApplications','teacherLeaveApplications']) {
+                    const snap=await db.collection('schools').doc('smart-public-school-andharkotha').collection(col).where('appNumber','==',q).limit(1).get();
+                    if(!snap.empty){const d=snap.docs[0].data();found={...d,category:col==='leaveApplications'?'Student Leave':'Teacher Leave'};break;}
+                  }
                 }
-
-                return `
-                    <div class="bg-gray-50 border p-3 rounded-2xl space-y-2 shadow-sm">
-                        <div class="flex justify-between items-center font-bold text-gray-800">
-                            <span class="text-xs bg-indigo-100 text-indigo-900 px-2 py-0.5 rounded-md">${leave.appNumber || 'APP'} (${leave.category})</span>
-                            ${statusBadge}
-                        </div>
-                        <div class="text-xs font-bold text-gray-800">
-                            ${leave.name} ${leave.roll ? '(Roll ' + leave.roll + ')' : ''} - Class: ${leave.className}
-                        </div>
-                        <div class="text-gray-500 text-[11px]"><b>समय:</b> ${leave.appliedOn}</div>
-                        <p class="text-gray-700 bg-white p-2 rounded-xl border italic">" ${leave.reason || leave.notes} "</p>
-                        ${pdfBtn}
-                    </div>
-                `;
-            }).join('');
+                if (!found) {
+                  const ts=await db.collection('teacher_profiles').where('applicationNumber','==',q).limit(1).get();
+                  if(!ts.empty){const d=ts.docs[0].data();found={...d,appNumber:q,category:'Teacher Joining',name:d.name||d.teacherName};}
+                }
+              }
+            } catch(err) { console.warn('Application tracking lookup:',err); }
+            if (!found) { container.innerHTML='<div class="text-center py-8"><div class="text-rose-600 font-black">Application नहीं मिला</div><p class="text-slate-500 mt-1">Number दोबारा जाँचें या कुछ देर बाद फिर कोशिश करें।</p></div>'; return; }
+            const status=String(found.status||'PENDING').toUpperCase();
+            const approved=status==='APPROVED'||status==='COMPLETED';
+            const statusClass=approved?'bg-emerald-100 text-emerald-800':status==='REJECTED'?'bg-rose-100 text-rose-800':'bg-amber-100 text-amber-800';
+            const kind=found.category||found.applicationType||'Application';
+            const isLeave=/Leave/i.test(kind);
+            const isStudentJoin=/Student Joining/i.test(kind)||String(found.appNumber).startsWith('APP-ST');
+            const isTeacherJoin=/Teacher Joining/i.test(kind)||String(found.appNumber).startsWith('APP-TCH');
+            let details='';
+            if(isLeave) details=`<p><b>अवधि:</b> ${found.fromDate||'-'} से ${found.toDate||'-'}</p><p><b>कारण:</b> ${found.reason||'-'}</p>`;
+            else if(isStudentJoin) details=`<p><b>कक्षा / रोल:</b> ${found.className||found.student?.className||'-'} / ${found.roll||found.student?.roll||'-'}</p><p><b>नाम:</b> ${found.name||found.student?.name||'-'}</p><p><b>अगला स्टेप:</b> ${found.remark||'Headmaster review'}</p>`;
+            else details=`<p><b>नाम:</b> ${found.name||'-'}</p><p><b>Teacher ID:</b> ${found.teacherId||'-'}</p>`;
+            let pdf='';
+            if(isLeave && approved) {
+              const idx=(found.category==='Teacher Leave'?teacherLeaveRequests:studentLeaveRequests).findIndex(x=>x.appNumber===q);
+              if(idx>=0) pdf=`<button onclick="${found.category==='Teacher Leave'?'previewTeacherLeavePDF':'previewStudentLeavePDF'}(${idx})" class="mt-3 bg-indigo-700 text-white px-4 py-2.5 rounded-xl font-bold w-full"><i class="fa-solid fa-file-pdf mr-1"></i> Approved PDF डाउनलोड / Print</button>`;
+              else pdf='<p class="text-emerald-700 font-bold mt-2">Approved leave PDF Headmaster / Teacher Portal से डाउनलोड करें।</p>';
+            }
+            container.innerHTML=`<article class="border border-slate-200 rounded-2xl p-4 bg-white shadow-sm space-y-2"><div class="flex justify-between items-center gap-2 flex-wrap"><b class="text-indigo-900">${q}</b><span class="${statusClass} px-3 py-1 rounded-full text-[11px] font-black">${status.replaceAll('_',' ')}</span></div><p class="text-xs text-slate-500">${kind}</p><div class="text-sm text-slate-700 space-y-1">${details}</div>${found.remark?`<p class="text-xs text-amber-700 bg-amber-50 p-2 rounded-lg">Remark: ${found.remark}</p>`:''}${pdf}</article>`;
         }
+        window.renderTeacherLeaveStatuses = renderTeacherLeaveStatuses;
+        function previewTeacherLeavePDF(idx) { previewLeavePDFByType(idx,'teacher'); }
 
         function populateLeaveStudentDropdown() {
             const selectedClass = document.getElementById('leave-student-class').value.toUpperCase().trim();
@@ -2924,6 +2935,7 @@
             try {
                 const leaveRef = firebase.firestore().collection('schools').doc('smart-public-school-andharkotha').collection('leaveApplications').doc(leaveObj.id);
                 await leaveRef.set({ ...leaveObj, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+                await firebase.firestore().collection('publicApplicationTracking').doc(appNum).set({appNumber:appNum,applicationType:'Student Leave',category:'Student Leave',status:'PENDING',createdAt:firebase.firestore.FieldValue.serverTimestamp()});
                 localStorage.setItem('sps_student_leaves', JSON.stringify(studentLeaveRequests));
                 closeStudentLeaveModal(); document.getElementById('leave-reason').value = ''; updatePendingBadges();
                 showUniquePopup('success', 'अर्जी Firebase में जमा हुई', `Application No: ${appNum}. Headmaster Panel में भेज दी गई है।`);
@@ -2939,6 +2951,7 @@
 
             const adminSign = localStorage.getItem('sps_admin_signature_name') || 'MD EHTESAB (HEADMASTER)';
             const isApproved = leave.status === 'APPROVED';
+            if (!isApproved) return showUniquePopup('warning','अभी PDF उपलब्ध नहीं','Leave approve होने के बाद ही signed & sealed PDF डाउनलोड होगा।');
 
             let printWindow = window.open('', '_blank');
             let html = `
@@ -3001,8 +3014,8 @@
                             <p>कक्षा: ${leave.className} (Roll No: ${leave.roll})</p>
                         </div>
                         <div class="signature-box">
-                            ${isApproved ? `<div class="stamp">✔ APPROVED & VERIFIED</div>` : `<div style="color:red; font-weight:bold; font-size:12px; margin-bottom:5px;">[ PENDING APPROVAL ]</div>`}
-                            <p style="font-family: 'Brush Script MT', cursive, serif; font-size: 20px; color: #1e1b4b; margin: 2px 0;">${adminSign}</p>
+                            ${isApproved ? `<div class="stamp">✔ OFFICIALLY APPROVED</div><div style="font-size:10px;color:#166534;font-weight:bold;letter-spacing:1px">SMART PUBLIC SCHOOL · OFFICIAL SEAL</div>` : ''}
+                            ${isApproved ? `<p style="font-family: 'Brush Script MT', cursive, serif; font-size: 20px; color: #1e1b4b; margin: 2px 0;">${adminSign}</p>` : ''}
                             <p><b>हेडमास्टर / प्रधानाध्यापक हस्ताक्षर</b></p>
                         </div>
                     </div>
@@ -3016,6 +3029,17 @@
             `;
             printWindow.document.write(html);
             printWindow.document.close();
+        }
+
+        function previewLeavePDFByType(idx, kind) {
+            const leave = (kind==='teacher'?teacherLeaveRequests:studentLeaveRequests)[idx];
+            if(!leave) return;
+            if(String(leave.status).toUpperCase()!=='APPROVED') return showUniquePopup('warning','अभी PDF उपलब्ध नहीं','Approve होने के बाद ही signed & sealed PDF डाउनलोड होगा।');
+            const w=window.open('','_blank'); if(!w) return showUniquePopup('warning','Popup blocked','PDF बनाने के लिए popup allow करें।');
+            const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+            const sign=localStorage.getItem('sps_admin_signature_name')||'MD EHTESAB';
+            w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(leave.appNumber)} Approved Leave</title><style>body{font-family:Georgia,serif;padding:42px;color:#172033;line-height:1.7}.head{text-align:center;border-bottom:3px double #172033;padding-bottom:14px}.seal{display:inline-block;border:4px double #15803d;color:#15803d;border-radius:50%;padding:17px 13px;font:bold 12px Arial;transform:rotate(-12deg);text-align:center}.sign{text-align:center;min-width:210px}.sign strong{font-family:cursive;font-size:22px;color:#1e3a8a}.footer{display:flex;justify-content:space-between;align-items:end;margin-top:75px}.stamp{color:#15803d;font-weight:bold;border:2px solid #15803d;padding:5px 10px;display:inline-block}@media print{.no-print{display:none}}</style></head><body><div class="head"><h1>SMART PUBLIC SCHOOL</h1><b>Andharkotha, Gumani</b><div>OFFICIAL LEAVE APPROVAL</div></div><p><b>Application No:</b> ${esc(leave.appNumber)}</p><p><b>Applicant:</b> ${esc(leave.name)}</p>${kind==='student'?`<p><b>Class / Roll:</b> ${esc(leave.className)} / ${esc(leave.roll)}</p>`:''}<p><b>Leave Period:</b> ${esc(leave.fromDate)} to ${esc(leave.toDate)}</p><p><b>Reason:</b> ${esc(leave.reason)}</p><p><span class="stamp">APPROVED</span></p><div class="footer"><div class="seal">SMART PUBLIC<br>SCHOOL<br>OFFICIAL SEAL</div><div class="sign"><strong>${esc(sign)}</strong><hr><b>Headmaster Signature</b><br><small>Smart Public School</small></div></div><p class="no-print" style="text-align:center;margin-top:45px"><button onclick="window.print()">Download / Save as PDF</button></p><script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
+            w.document.close();
         }
 
         function openReqModal() {
@@ -3548,7 +3572,8 @@
         function approveStudentAction(reqIdx) {
             const req = studentApprovalRequests[reqIdx];
             req.status = 'APPROVED';
-            req.approvedAt = new Date().getTime(); 
+            req.approvedAt = new Date().getTime();
+            if(req.appNumber && window.firebase && firebase.firestore) firebase.firestore().collection('publicApplicationTracking').doc(req.appNumber).set({status:'APPROVED',reviewedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true}).catch(e=>console.warn('Tracking update:',e)); 
             
             if(req.type === 'ADD') {
                 const sObj = students.find(s => s.appNumber === req.appNumber || (s.name === req.student.name && s.roll === req.student.roll));
@@ -3576,6 +3601,7 @@
 
             req.status = 'PENDING_CT';
             req.remark = reason;
+            if(req.appNumber && window.firebase && firebase.firestore) firebase.firestore().collection('publicApplicationTracking').doc(req.appNumber).set({status:'PENDING_CT',remark:reason},{merge:true}).catch(e=>console.warn('Tracking update:',e));
 
             const sObj = students.find(s => s.appNumber === req.appNumber || (s.name === req.student.name && s.roll === req.student.roll));
             if(sObj) {
@@ -3596,6 +3622,7 @@
 
             req.status = 'REJECTED';
             req.remark = reason;
+            if(req.appNumber && window.firebase && firebase.firestore) firebase.firestore().collection('publicApplicationTracking').doc(req.appNumber).set({status:'REJECTED',remark:reason},{merge:true}).catch(e=>console.warn('Tracking update:',e));
 
             const sObj = students.find(s => s.appNumber === req.appNumber || (s.name === req.student.name && s.roll === req.student.roll));
             if(sObj) {
