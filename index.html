@@ -112,6 +112,21 @@
         }
 
 
+
+        /* ===== 2026 UI refresh: School Portal ===== */
+        :root { --sps-ink:#14213d; --sps-blue:#2446a6; --sps-cyan:#0891b2; --sps-gold:#e9a83a; }
+        body#body-theme { background:linear-gradient(180deg,#f4f7fc 0%,#edf2f9 100%); color:var(--sps-ink); }
+        button,input,select,textarea { -webkit-tap-highlight-color:transparent; }
+        button { transition:transform .18s ease,box-shadow .18s ease,filter .18s ease; }
+        button:active { transform:translateY(1px) scale(.985); }
+        .shadow-xl,.shadow-2xl { box-shadow:0 16px 42px rgba(20,33,61,.10)!important; }
+        .rounded-3xl { border-radius:1.35rem!important; }
+        #live-circular-banner { border:1px solid rgba(234,179,8,.28); box-shadow:0 8px 24px rgba(161,98,7,.10); }
+        #live-circular-banner:not(.hidden) { background:linear-gradient(100deg,#fff8df,#fff1c2)!important; color:#713f12!important; }
+        .adm-shell { border:1px solid #e5eaf2; }
+        .adm-header h1 { letter-spacing:-.03em; }
+        .adm-btn { box-shadow:0 5px 14px rgba(15,23,42,.10); }
+        @media(max-width:640px){ .adm-shell{padding:14px!important;border-radius:16px!important;} }
     </style>
 </head>
 <body class="bg-gray-100 font-sans transition-colors duration-300" id="body-theme">
@@ -2776,34 +2791,29 @@
             document.getElementById('teacher-leave-modal').classList.add('hidden');
         }
 
-        function submitTeacherLeaveToHeadmaster() {
+        async function submitTeacherLeaveToHeadmaster() {
             const name = document.getElementById('teacher-self-select').value;
             const fromDate = document.getElementById('teacher-leave-from').value;
             const toDate = document.getElementById('teacher-leave-to').value;
             const reason = document.getElementById('teacher-leave-reason').value.trim();
-
-            if(!name) return showUniquePopup('delete', 'नाम चुनें!', 'कृपया शिक्षक का चुनाव करें!');
-            if(!reason) return showUniquePopup('delete', 'कारण लिखें!', 'छुट्टी का कारण लिखना अनिवार्य है!');
-
-            let appNum = generateAppNumber('APP-TCH');
-
-            teacherLeaveRequests.push({
-                appNumber: appNum,
-                name,
-                fromDate,
-                toDate,
-                reason,
-                status: 'PENDING',
-                appliedTimestamp: new Date().getTime(),
-                appliedOn: new Date().toLocaleTimeString()
-            });
-
-            localStorage.setItem('sps_teacher_leaves', JSON.stringify(teacherLeaveRequests));
-            if (typeof window.schoolCloudSyncNow === 'function') { window.schoolCloudSyncNow().catch(() => {}); }
-            closeTeacherLeaveModal();
-            document.getElementById('teacher-leave-reason').value = '';
-            updatePendingBadges();
-            showUniquePopup('pending', 'Teacher Leave Submitted!', `शिक्षक अवकाश अर्जी दर्ज! App No: ${appNum}। Headmaster Panel को भेजा गया।`);
+            if (!name) return showUniquePopup('delete', 'नाम चुनें!', 'कृपया शिक्षक का चुनाव करें!');
+            if (!fromDate || !toDate || toDate < fromDate) return showUniquePopup('warning', 'तारीख जाँचें', 'कृपया सही From और To date चुनें।');
+            if (!reason) return showUniquePopup('delete', 'कारण लिखें!', 'छुट्टी का कारण लिखना अनिवार्य है!');
+            if (!spAuth.currentUser) return showUniquePopup('warning', 'Login आवश्यक', 'अर्जी Firebase में भेजने के लिए पहले Google account से login करें।');
+            const appNum = generateAppNumber('APP-TCH');
+            const record = { id:'TCH-'+Date.now()+'-'+Math.random().toString(36).slice(2,7), appNumber:appNum, name, fromDate, toDate, reason, status:'PENDING', applicantUid:spAuth.currentUser.uid, applicantEmail:spAuth.currentUser.email||'', appliedTimestamp:Date.now(), appliedOn:new Date().toLocaleString('en-IN') };
+            const previous = teacherLeaveRequests.slice();
+            teacherLeaveRequests.push(record); window.teacherLeaveRequests = teacherLeaveRequests;
+            try {
+                const leaveRef = firebase.firestore().collection('schools').doc('smart-public-school-andharkotha').collection('teacherLeaveApplications').doc(record.id);
+                await leaveRef.set({ ...record, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+                localStorage.setItem('sps_teacher_leaves', JSON.stringify(teacherLeaveRequests));
+                closeTeacherLeaveModal(); document.getElementById('teacher-leave-reason').value = ''; updatePendingBadges();
+                showUniquePopup('success', 'अर्जी Firebase में जमा हुई', `Application No: ${appNum}. Headmaster Panel में भेज दी गई है।`);
+            } catch (err) {
+                teacherLeaveRequests = previous; window.teacherLeaveRequests = previous;
+                showUniquePopup('delete', 'अर्जी जमा नहीं हुई', (err && err.message) || 'Firebase में सेव नहीं हो पाया। इंटरनेट और Firestore Rules जाँचें।');
+            }
         }
 
         function openStudentLeaveModal() {
@@ -2896,39 +2906,31 @@
             }
         }
 
-        function submitStudentLeaveToHeadmaster() {
+        async function submitStudentLeaveToHeadmaster() {
             const className = document.getElementById('leave-student-class').value;
             const studentVal = document.getElementById('leave-student-select').value;
             const fromDate = document.getElementById('leave-from-date').value;
             const toDate = document.getElementById('leave-to-date').value;
             const reason = document.getElementById('leave-reason').value.trim();
-
-            if(!studentVal) return showUniquePopup('delete', 'छात्र चुनें!', 'कृपया छुट्टी के लिए छात्र का चुनाव करें।');
-            if(!reason) return showUniquePopup('delete', 'कारण लिखें!', 'छुट्टी का कारण लिखना अनिवार्य है।');
-
+            if (!studentVal) return showUniquePopup('delete', 'छात्र चुनें!', 'कृपया छुट्टी के लिए छात्र का चुनाव करें।');
+            if (!fromDate || !toDate || toDate < fromDate) return showUniquePopup('warning', 'तारीख जाँचें', 'कृपया सही From और To date चुनें।');
+            if (!reason) return showUniquePopup('delete', 'कारण लिखें!', 'छुट्टी का कारण लिखना अनिवार्य है।');
+            if (!spAuth.currentUser) return showUniquePopup('warning', 'Login आवश्यक', 'अर्जी Firebase में भेजने के लिए पहले Google account से login करें।');
             const [roll, name] = studentVal.split('|');
-            let appNum = generateAppNumber('APP-LV');
-
-            const leaveObj = {
-                appNumber: appNum,
-                roll,
-                name,
-                className,
-                fromDate,
-                toDate,
-                reason,
-                status: 'PENDING',
-                appliedTimestamp: new Date().getTime(),
-                appliedOn: new Date().toLocaleTimeString() + ' ' + getTodayDateString()
-            };
-
-            studentLeaveRequests.push(leaveObj);
-            localStorage.setItem('sps_student_leaves', JSON.stringify(studentLeaveRequests));
-            if (typeof window.schoolCloudSyncNow === 'function') { window.schoolCloudSyncNow().catch(() => {}); }
-            closeStudentLeaveModal();
-            document.getElementById('leave-reason').value = '';
-            updatePendingBadges();
-            showUniquePopup('success', 'PDF अर्जी भेजी गई!', `छात्र छुट्टी का आधिकारिक पत्र हेडमास्टर के पास PDF समीक्षा हेतु भेज दिया गया है। App No: ${appNum}`);
+            const appNum = generateAppNumber('APP-LV');
+            const leaveObj = { id:'LV-'+Date.now()+'-'+Math.random().toString(36).slice(2,7), appNumber:appNum, roll, name, className, fromDate, toDate, reason, status:'PENDING', applicantUid:spAuth.currentUser.uid, applicantEmail:spAuth.currentUser.email||'', appliedTimestamp:Date.now(), appliedOn:new Date().toLocaleString('en-IN') };
+            const previous = studentLeaveRequests.slice();
+            studentLeaveRequests.push(leaveObj); window.studentLeaveRequests = studentLeaveRequests;
+            try {
+                const leaveRef = firebase.firestore().collection('schools').doc('smart-public-school-andharkotha').collection('leaveApplications').doc(leaveObj.id);
+                await leaveRef.set({ ...leaveObj, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+                localStorage.setItem('sps_student_leaves', JSON.stringify(studentLeaveRequests));
+                closeStudentLeaveModal(); document.getElementById('leave-reason').value = ''; updatePendingBadges();
+                showUniquePopup('success', 'अर्जी Firebase में जमा हुई', `Application No: ${appNum}. Headmaster Panel में भेज दी गई है।`);
+            } catch (err) {
+                studentLeaveRequests = previous; window.studentLeaveRequests = previous;
+                showUniquePopup('delete', 'अर्जी जमा नहीं हुई', (err && err.message) || 'Firebase में सेव नहीं हो पाया। इंटरनेट और Firestore Rules जाँचें।');
+            }
         }
 
         function previewStudentLeavePDF(leaveIdx) {
@@ -3348,18 +3350,24 @@
             localStorage.setItem('sps_absent_call_records', JSON.stringify(absentCallRecords));
         }
 
-        function publishSchoolCircular() {
+        async function publishSchoolCircular() {
             const title = document.getElementById('circular-title').value.trim();
             const msg = document.getElementById('circular-msg').value.trim();
-            if(!title || !msg) return showUniquePopup('delete', 'अधूरी जानकारी!', 'कृपया शीर्षक और संदेश दोनों दर्ज करें।');
-
-            schoolCirculars.push({ title, msg, date: getTodayDateString() });
-            localStorage.setItem('sps_school_circulars', JSON.stringify(schoolCirculars));
-            document.getElementById('circular-title').value = '';
-            document.getElementById('circular-msg').value = '';
-            checkActiveCircularBanner();
-            renderSchoolCircularsList();
-            showUniquePopup('success', 'सर्कुलर जारी!', 'नया सर्कुलर सफलतापूर्वक ब्रॉडकास्ट कर दिया गया है।');
+            if (!title || !msg) return showUniquePopup('delete', 'अधूरी जानकारी!', 'कृपया शीर्षक और संदेश दोनों दर्ज करें।');
+            if (!spAuth.currentUser) return showUniquePopup('warning', 'Login आवश्यक', 'सर्कुलर Firebase में भेजने के लिए अधिकृत account से login करें।');
+            const previous = schoolCirculars.slice();
+            schoolCirculars.push({ id:'CIR-'+Date.now(), title, msg, date:getTodayDateString(), createdBy:spAuth.currentUser.email||'' });
+            window.schoolCirculars = schoolCirculars;
+            try {
+                await window.schoolCloudSyncNow();
+                localStorage.setItem('sps_school_circulars', JSON.stringify(schoolCirculars));
+                document.getElementById('circular-title').value = ''; document.getElementById('circular-msg').value = '';
+                checkActiveCircularBanner(); renderSchoolCircularsList();
+                showUniquePopup('success', 'सर्कुलर Firebase में जारी', 'नया नोटिस सभी connected portals पर भेज दिया गया है।');
+            } catch (err) {
+                schoolCirculars = previous; window.schoolCirculars = previous;
+                showUniquePopup('delete', 'सर्कुलर सेव नहीं हुआ', (err && err.message) || 'Firestore write failed.');
+            }
         }
 
         function renderSchoolCircularsList() {
@@ -3820,6 +3828,45 @@
     </script>
 
 
+
+<script>
+  let myStudentLeaveUnsub = null, myTeacherLeaveUnsub = null;
+  function mergeOwnLeaveRecords(kind, remoteDocs) {
+    const isStudent = kind === 'student';
+    const current = isStudent ? (window.studentLeaveRequests || studentLeaveRequests || []) : (window.teacherLeaveRequests || teacherLeaveRequests || []);
+    const mergedMap = new Map();
+    current.filter(x => !x.firestoreDocId).forEach(x => mergedMap.set(x.id || x.appNumber, x));
+    remoteDocs.forEach(x => mergedMap.set(x.id || x.appNumber, x));
+    const merged = Array.from(mergedMap.values());
+    if (isStudent) {
+      window.studentLeaveRequests = studentLeaveRequests = merged;
+      try { localStorage.setItem('sps_student_leaves', JSON.stringify(merged)); } catch(e) {}
+    } else {
+      window.teacherLeaveRequests = teacherLeaveRequests = merged;
+      try { localStorage.setItem('sps_teacher_leaves', JSON.stringify(merged)); } catch(e) {}
+    }
+    if (typeof renderTeacherLeaveStatuses === 'function') renderTeacherLeaveStatuses();
+    if (typeof updatePendingBadges === 'function') updatePendingBadges();
+  }
+  function startMyLeaveListeners(user) {
+    if (typeof myStudentLeaveUnsub === 'function') myStudentLeaveUnsub();
+    if (typeof myTeacherLeaveUnsub === 'function') myTeacherLeaveUnsub();
+    const schoolRef = firebase.firestore().collection('schools').doc('smart-public-school-andharkotha');
+    myStudentLeaveUnsub = schoolRef.collection('leaveApplications').where('applicantUid','==',user.uid).onSnapshot(snap => {
+      mergeOwnLeaveRecords('student', snap.docs.map(doc => ({...doc.data(), firestoreDocId:doc.id})));
+    }, err => console.error('Student leave listener:', err));
+    myTeacherLeaveUnsub = schoolRef.collection('teacherLeaveApplications').where('applicantUid','==',user.uid).onSnapshot(snap => {
+      mergeOwnLeaveRecords('teacher', snap.docs.map(doc => ({...doc.data(), firestoreDocId:doc.id})));
+    }, err => console.error('Teacher leave listener:', err));
+  }
+  function stopMyLeaveListeners() {
+    if (typeof myStudentLeaveUnsub === 'function') myStudentLeaveUnsub();
+    if (typeof myTeacherLeaveUnsub === 'function') myTeacherLeaveUnsub();
+    myStudentLeaveUnsub = myTeacherLeaveUnsub = null;
+  }
+  spAuth.onAuthStateChanged(user => { if (!user) stopMyLeaveListeners(); });
+</script>
+
 <!-- Duplicate legacy cloud layer removed; primary Firestore sync layer is retained. -->
 
 
@@ -3868,7 +3915,7 @@
   }
 
   async function pushDirectToFirestoreSP() {
-    if (!spAuth.currentUser) return;
+    if (!spAuth.currentUser) throw new Error('Google login required before saving to Firebase.');
     showScreenLoader();
     try {
       const payload = {
